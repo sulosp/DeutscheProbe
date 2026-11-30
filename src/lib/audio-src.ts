@@ -8,18 +8,15 @@ export function audioBaseUrl() {
 }
 
 /**
- * Cues stay on this site. Goethe-B1 exam clips are served from NEXT_PUBLIC_AUDIO_BASE_URL
- * as `{base}/goethe-b1/{clipId}.mp3`. Without that variable the player shows a missing file
- * and the exam can continue. Recordings already in /audio/goethe-b1 stay in the repo.
+ * Files already listed in the manifest play from this site.
+ * A Goethe-B1 clip that is not in the manifest is loaded from
+ * NEXT_PUBLIC_AUDIO_BASE_URL as `{base}/goethe-b1/{clipId}.mp3`.
+ * With no base URL, a missing file stays missing and the exam can continue.
  */
 export function resolveAudioSrc(manifest: AudioManifest, id: string) {
   const local = manifest.clips[id]?.src ?? manifest.cues[id]?.src ?? "";
-  if (CUE_IDS.has(id) || local.startsWith("/audio/cues/")) return local;
-  if (id.startsWith("gb1-")) {
-    const base = audioBaseUrl();
-    if (!base) return "";
-    return `${base}/goethe-b1/${id}.mp3`;
-  }
-  if (local.startsWith("http://") || local.startsWith("https://")) return local;
-  return local;
+  if (local || CUE_IDS.has(id)) return local;
+  const base = audioBaseUrl();
+  if (base && id.startsWith("gb1-")) return `${base}/goethe-b1/${id}.mp3`;
+  return "";
 }
