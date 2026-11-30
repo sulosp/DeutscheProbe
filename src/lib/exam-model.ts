@@ -133,6 +133,8 @@ export type Teil = {
   title: string;
   instruction: string;
   suggestedMinutes?: number;
+  /** Optional on-screen working time for this Teil. Falls back to the module clock. */
+  workMinutes?: number;
   example?: Item;
   exampleItems?: Item[];
   exampleStimulus?: Stimulus;

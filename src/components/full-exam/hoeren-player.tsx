@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { SolvedExample, TeilQuestions } from "@/components/full-exam/items";
-import { Badge } from "@/components/ui/badge";
+import { ExamShell } from "@/components/exam-shell/shell";
+import { ExamQuestions } from "@/components/exam-shell/questions";
+import { ProgressRing } from "@/components/exam-shell/hoeren-stage";
+import { hoerenTiming, overviewCards, playPhrase, workMinutes } from "@/components/exam-shell/fields";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { audioManifest } from "@/content/exams/manifest-data";
 import { buildHoerenTimeline } from "@/lib/hoeren-timeline";
 import type { HoerenPlayback } from "@/lib/full-exam-session";
 import type { ExamModule } from "@/lib/exam-model";
 import { useCountdown } from "@/lib/use-countdown";
-import { formatClock } from "@/lib/format";
 
 export function HoerenPlayer({
   module,
@@ -115,98 +115,67 @@ export function HoerenPlayer({
   if (!step) return <p className="text-muted">Hören ist vorbereitet …</p>;
 
   const teil = module.teile[viewTeil ?? step.teilIndex] ?? module.teile[0];
-  const highlight = viewTeil === null ? step.highlightItemIds : [];
+  const clip = teil?.stimuli.find((stimulus) => stimulus.kind === "audio");
+  const timing = teil ? hoerenTiming(teil, clip && clip.kind === "audio" ? clip.audio : null) : null;
+  const ring = step.kind === "pause" && step.seconds ? 1 - (pauseLeft ?? step.seconds) / step.seconds : progress;
+  const viewIndex = viewTeil ?? step.teilIndex;
 
   return (
-    <div className="space-y-4">
-      <Card className="p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="warn">{strict ? "Prüfungsmodus" : "Trainingsmodus"}</Badge>
-          <span className="text-small font-semibold">Teil {module.teile[step.teilIndex]?.number ?? 1}</span>
-          <span className="text-small text-muted">{step.label}</span>
-          {step.playNumber ? <span className="text-small text-muted">{step.playNumber}. Wiedergabe</span> : null}
-        </div>
-        <p className="mt-3 text-small text-muted">
-          {strict
-            ? "Die Texte laufen von selbst. Pause und Zurückspulen sind aus. Antworten bleiben bis zum Antwortbogen änderbar."
-            : "Im Training dürfen Sie pausieren und den Text noch einmal starten."}
-        </p>
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-sunken" aria-hidden>
-          <div className="h-full bg-brand transition-all" style={{ width: step.kind === "pause" ? "100%" : `${Math.round(progress * 100)}%` }} />
-        </div>
-        <div className="mt-2 flex items-center justify-between text-micro text-muted">
-          <span>{step.kind === "pause" ? step.label : "Wiedergabe"}</span>
-          {step.kind === "pause" && pauseLeft !== null ? <span className="font-semibold tabular-nums text-foreground">{formatClock(pauseLeft)}</span> : null}
-        </div>
-        <audio ref={audioRef} preload="auto" className="pointer-events-none absolute h-px w-px opacity-0" />
-        {blocked ? (
-          <Button className="mt-4" onClick={() => audioRef.current?.play().then(() => setBlocked(false)).catch(() => setBlocked(true))}>
-            Start Hören
-          </Button>
-        ) : null}
-        {missing ? (
-          <div className="mt-4 space-y-3">
-            <p className="text-small text-danger">Diese Audiodatei fehlt. Der Schritt kann übersprungen werden.</p>
-            <Button variant="secondary" onClick={() => go(playback.stepIndex + 1)}>
+    <ExamShell
+      title={`Hören ${teil?.number ?? 1}`}
+      instruction={
+        teil && timing
+          ? `${teil.instruction} Der Text läuft ${playPhrase(timing.playCount)}. Zuerst haben Sie ${Math.round(timing.readingSeconds)} Sekunden Zeit, die Aufgaben zu lesen.`
+          : ""
+      }
+      workMinutes={teil ? workMinutes(teil, module) : module.minutes}
+      page={teil?.number ?? 1}
+      total={module.teile.length}
+      onPrev={viewIndex > 0 ? () => setViewTeil(viewIndex - 1) : undefined}
+      onNext={viewIndex < module.teile.length - 1 ? () => setViewTeil(viewIndex + 1) : undefined}
+      cards={overviewCards(module, answers, teil?.id ?? "")}
+      onJump={(cardId) => {
+        const index = module.teile.findIndex((entry) => entry.id === cardId);
+        if (index >= 0) setViewTeil(index);
+      }}
+      stimulus={
+        <div>
+          <ProgressRing
+            progress={ring}
+            label={step.kind === "pause" ? `Noch ${pauseLeft ?? 0} Sekunden zum Lesen` : `Wiedergabe ${Math.round(progress * 100)} Prozent`}
+            live={step.kind === "pause" && pauseLeft !== null ? `Noch ${pauseLeft} Sekunden` : undefined}
+          />
+          <p className="mt-3 text-center text-small font-bold text-brand-text">{step.kind === "pause" ? "Aufgaben lesen" : "Wiedergabe"}</p>
+          <audio ref={audioRef} preload="auto" className="hidden" />
+          {blocked ? (
+            <Button className="mt-4" onClick={() => audioRef.current?.play().then(() => setBlocked(false)).catch(() => setBlocked(true))}>
+              Start Hören
+            </Button>
+          ) : null}
+          {missing ? (
+            <Button className="mt-4" variant="secondary" onClick={() => go(playback.stepIndex + 1)}>
               Weiter
             </Button>
-          </div>
-        ) : null}
-        {!strict && step.kind === "audio" && !missing ? (
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                const audio = audioRef.current;
-                if (!audio) return;
-                if (audio.paused) void audio.play();
-                else audio.pause();
-              }}
-            >
-              Pause / weiter
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                const audio = audioRef.current;
-                if (!audio) return;
-                audio.currentTime = 0;
-                void audio.play();
-              }}
-            >
-              Nochmal
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => go(playback.stepIndex + 1)}>
-              Nächster Schritt
-            </Button>
-          </div>
-        ) : null}
-      </Card>
-
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {module.teile.map((entry, index) => (
-          <button
-            key={entry.id}
-            type="button"
-            onClick={() => setViewTeil(index === step.teilIndex ? null : index)}
-            className={`shrink-0 rounded-full px-3 py-1 text-small font-semibold ${
-              (viewTeil ?? step.teilIndex) === index ? "bg-brand text-brand-foreground" : "bg-sunken text-muted"
-            }`}
-          >
-            Teil {entry.number}
-          </button>
-        ))}
-      </div>
-
-      {teil ? (
-        <div className="space-y-3">
-          <p className="text-small text-muted">{teil.instruction}</p>
-          <SolvedExample teil={teil} />
-          <TeilQuestions teil={teil} answers={answers} onAnswer={onAnswer} highlightIds={highlight} />
+          ) : null}
+          {!strict && step.kind === "audio" && !missing ? (
+            <div className="mt-4 flex justify-center">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const audio = audioRef.current;
+                  if (!audio) return;
+                  if (audio.paused) void audio.play();
+                  else audio.pause();
+                }}
+              >
+                Pause
+              </Button>
+            </div>
+          ) : null}
         </div>
-      ) : null}
-    </div>
+      }
+      questions={teil ? <ExamQuestions teil={teil} answers={answers} onAnswer={onAnswer} /> : null}
+    />
   );
 }

@@ -2,9 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { BrowserText, ExamShell } from "@/components/exam-shell/shell";
+import { ExamQuestions } from "@/components/exam-shell/questions";
+import { overviewCards, workMinutes, writingExtras } from "@/components/exam-shell/fields";
 import { HoerenPlayer } from "@/components/full-exam/hoeren-player";
-import { SolvedExample, Stimuli, TeilQuestions } from "@/components/full-exam/items";
-import { SpeakingSheet, SchreibenTeil, SprechenTeil } from "@/components/full-exam/productive";
+import { TeilQuestions } from "@/components/full-exam/items";
+import { SpeakingSheet } from "@/components/full-exam/productive";
+import { OralRoom } from "@/components/full-exam/oral-room";
+import { wordCount } from "@/lib/format";
 import { ExamResults } from "@/components/full-exam/results";
 import { SkillBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -517,8 +522,18 @@ function ModuleRun({
   const teil = shown.teile[teilIndex] ?? shown.teile[0];
   if (!teil) return null;
   const objective = shown.skill === "lesen" || shown.skill === "sprachbausteine";
+  const writing = teil.writing ? writingExtras(teil.writing) : null;
+  const draft = session.writing[teil.id] ?? "";
+  const texts = teil.stimuli.filter((stimulus) => stimulus.kind === "text");
+
+  function openTeil(index: number) {
+    if (shown.skill === "sprechen" && session.mode === "exam") return;
+    if (grouped) setLocalTeil(index);
+    else patch((current) => ({ ...current, teilIndex: index }));
+  }
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {grouped ? (
         <div className="flex gap-2 overflow-x-auto">
           {group.map((entry) => (
@@ -539,56 +554,74 @@ function ModuleRun({
           ))}
         </div>
       ) : null}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {shown.teile.map((entry, index) => (
-          <button
-            key={entry.id}
-            type="button"
-            onClick={() => {
-              if (shown.skill === "sprechen" && session.mode === "exam") return;
-              if (grouped) setLocalTeil(index);
-              else patch((current) => ({ ...current, teilIndex: index }));
-            }}
-            className={cn(
-              "shrink-0 rounded-full px-3 py-1 text-small font-semibold",
-              teilIndex === index ? "bg-brand text-brand-foreground" : "bg-sunken text-muted",
-            )}
-          >
-            Teil {entry.number}
-            {entry.suggestedMinutes ? ` · ${entry.suggestedMinutes} Min.` : ""}
-          </button>
-        ))}
-      </div>
-      {objective ? (
-        <div className="space-y-4">
-          <p className="text-small text-muted">{teil.instruction}</p>
-          <Stimuli teil={teil} />
-          <SolvedExample teil={teil} />
-          <TeilQuestions
+    <ExamShell
+      title={`${shown.title} ${teil.number}`}
+      instruction={teil.instruction}
+      workMinutes={workMinutes(teil, shown)}
+      page={teil.number}
+      total={shown.teile.length}
+      onPrev={teilIndex > 0 ? () => openTeil(teilIndex - 1) : undefined}
+      onNext={teilIndex < shown.teile.length - 1 ? () => openTeil(teilIndex + 1) : undefined}
+      cards={overviewCards(shown, session.answers, teil.id, session.writing)}
+      onJump={(cardId, taskId) => {
+        const index = shown.teile.findIndex((entry) => entry.id === cardId);
+        if (index >= 0) openTeil(index);
+        window.setTimeout(() => document.getElementById(`aufgabe-${taskId}`)?.scrollIntoView({ block: "center" }), 50);
+      }}
+      stimulus={
+        shown.skill === "sprechen" && teil.speaking ? (
+          <SpeakingSheet
+            teil={teil}
+            topicId={session.answers[`${teil.id}-topic`]}
+            onTopic={(topicId) => patch((current) => ({ ...current, answers: { ...current.answers, [`${teil.id}-topic`]: topicId } }))}
+          />
+        ) : writing ? (
+          <div className="space-y-3 text-small">
+            <p className="italic">{writing.situation}</p>
+            {writing.post ? <p>{writing.post.text}</p> : writing.quote ? <p className="italic">{writing.quote}</p> : null}
+            {(writing.showBullets ?? true) && writing.bullets.length > 0 ? (
+              <ul className="list-disc space-y-1 pl-5">
+                {writing.bullets.map((bullet) => (
+                  <li key={bullet}>{bullet}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {texts.map((stimulus) => (stimulus.kind === "text" ? <BrowserText key={stimulus.id} title={stimulus.title} body={stimulus.body} /> : null))}
+          </div>
+        )
+      }
+      questions={
+        writing ? (
+          <div className="flex h-full flex-col">
+            <h2 className="font-bold">1. Schreiben Sie Ihren Text in dieses Feld.</h2>
+            <textarea
+              value={draft}
+              onChange={(event) => patch((current) => ({ ...current, writing: { ...current.writing, [teil.id]: event.target.value } }))}
+              aria-label="Ihren Text schreiben"
+              className="mt-3 min-h-[24rem] w-full flex-1 rounded-xl border border-border bg-raised p-3 outline-none focus-visible:ring-2 focus-visible:ring-brand-text"
+            />
+            <p className="mt-2 text-small font-semibold">Wortanzahl: {wordCount(draft)}</p>
+          </div>
+        ) : shown.skill === "sprechen" && teil.speaking ? (
+          <OralRoom
+            teil={teil}
+            draft={session.speaking[teil.id] ?? emptySpeaking()}
+            onDraft={(next) => patch((current) => ({ ...current, speaking: { ...current.speaking, [teil.id]: next } }))}
+            secondsLeft={secondsLeft}
+            audioScope={session.id}
+          />
+        ) : objective ? (
+          <ExamQuestions
             teil={teil}
             answers={session.answers}
             onAnswer={(itemId, optionId) => patch((current) => ({ ...current, answers: { ...current.answers, [itemId]: optionId } }))}
           />
-        </div>
-      ) : null}
-      {shown.skill === "schreiben" && teil.writing ? (
-        <SchreibenTeil
-          teil={teil}
-          text={session.writing[teil.id] ?? ""}
-          onText={(value) => patch((current) => ({ ...current, writing: { ...current.writing, [teil.id]: value } }))}
-        />
-      ) : null}
-      {shown.skill === "sprechen" && teil.speaking ? (
-        <SprechenTeil
-          teil={teil}
-          draft={session.speaking[teil.id] ?? emptySpeaking()}
-          topicId={session.answers[`${teil.id}-topic`]}
-          audioScope={session.id}
-          secondsLeft={secondsLeft}
-          onTopic={(topicId) => patch((current) => ({ ...current, answers: { ...current.answers, [`${teil.id}-topic`]: topicId } }))}
-          onDraft={(draft) => patch((current) => ({ ...current, speaking: { ...current.speaking, [teil.id]: draft } }))}
-        />
-      ) : null}
+        ) : null
+      }
+    />
     </div>
   );
 }

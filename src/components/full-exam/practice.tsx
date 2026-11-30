@@ -1,12 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { SolvedExample, Stimuli, TeilQuestions } from "@/components/full-exam/items";
-import { SchreibenTeil, SprechenTeil } from "@/components/full-exam/productive";
-import { Badge, SkillBadge } from "@/components/ui/badge";
+import { BrowserText, ExamShell } from "@/components/exam-shell/shell";
+import { ExamQuestions } from "@/components/exam-shell/questions";
+import { HoerenStage } from "@/components/exam-shell/hoeren-stage";
+import { hoerenTiming, overviewCards, playPhrase, workMinutes, writingExtras } from "@/components/exam-shell/fields";
+import { Stimuli } from "@/components/full-exam/items";
+import { SpeakingSheet } from "@/components/full-exam/productive";
+import { OralRoom } from "@/components/full-exam/oral-room";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { audioManifest } from "@/content/exams/manifest-data";
+import { wordCount } from "@/lib/format";
 import { emptySpeaking, type SpeakingDraft } from "@/lib/full-exam-session";
 import type { ExamModule, Teil } from "@/lib/exam-model";
 import { assessSpeakingTask, assessWritingTask, scoreObjectiveTeil } from "@/lib/scoring-rules";
@@ -70,96 +74,113 @@ export function PracticeTeil({ module, teil }: { module: ExamModule; teil: Teil 
     setFeedback(scoreObjectiveTeil(teil, answers));
   }
 
-  const clips = [
-    ...(teil.exampleStimulus?.kind === "audio" ? [teil.exampleStimulus] : []),
-    ...teil.stimuli.filter((stimulus) => stimulus.kind === "audio"),
-  ];
+  const firstClip = teil.stimuli.find((stimulus) => stimulus.kind === "audio");
+  const timing = hoerenTiming(teil, firstClip && firstClip.kind === "audio" ? firstClip.audio : null);
+  const writing = teil.writing ? writingExtras(teil.writing) : null;
+  const instruction =
+    module.skill === "hoeren"
+      ? `${teil.instruction} Der Text läuft ${playPhrase(timing.playCount)}. Zuerst haben Sie ${Math.round(timing.readingSeconds)} Sekunden Zeit, die Aufgaben zu lesen.`
+      : teil.instruction;
+  const texts = teil.stimuli.filter((stimulus) => stimulus.kind === "text");
+
+  function jump(_cardId: string, taskId: string) {
+    document.getElementById(`aufgabe-${taskId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  const actions = !feedback ? (
+    <Button onClick={() => void submit()}>Abgeben</Button>
+  ) : (
+    <Button
+      variant="secondary"
+      onClick={() => {
+        setFeedback(null);
+        setAnswers({});
+      }}
+    >
+      Nochmal versuchen
+    </Button>
+  );
 
   return (
-    <div className="space-y-5">
-      <div>
-        <div className="flex flex-wrap gap-2">
-          <SkillBadge skill={module.skill} />
-          <Badge>Beispieldaten</Badge>
-          <Badge>Training</Badge>
+    <ExamShell
+      title={`${module.title} ${teil.number}`}
+      instruction={instruction}
+      workMinutes={workMinutes(teil, module)}
+      page={teil.number}
+      total={module.teile.length}
+      cards={overviewCards(module, answers, teil.id, { [teil.id]: text })}
+      onJump={jump}
+      stimulus={
+        module.skill === "hoeren" ? (
+          <HoerenStage teil={teil} />
+        ) : teil.speaking ? (
+          <SpeakingSheet teil={teil} topicId={topic} onTopic={setTopic} />
+        ) : writing ? (
+          <div className="space-y-3 text-small">
+            <p className="italic">{writing.situation}</p>
+            {writing.post ? (
+              <p>
+                {writing.post.author}, {writing.post.date}, {writing.post.time}: {writing.post.text}
+              </p>
+            ) : null}
+            {(writing.showBullets ?? true) && writing.bullets.length > 0 ? (
+              <ul className="list-disc space-y-1 pl-5">
+                {writing.bullets.map((bullet) => (
+                  <li key={bullet}>{bullet}</li>
+                ))}
+              </ul>
+            ) : null}
+            <p>{teil.instruction}</p>
+          </div>
+        ) : texts.length > 0 ? (
+          <div className="space-y-3">
+            {texts.map((stimulus) => (stimulus.kind === "text" ? <BrowserText key={stimulus.id} title={stimulus.title} body={stimulus.body} /> : null))}
+          </div>
+        ) : (
+          <Stimuli teil={teil} />
+        )
+      }
+      questions={
+        writing ? (
+          <div className="flex h-full flex-col">
+            <h2 className="font-bold">1. Schreiben Sie Ihren Text in dieses Feld.</h2>
+            <textarea
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              aria-label="Ihren Text schreiben"
+              className="mt-3 min-h-[24rem] w-full flex-1 rounded-xl border border-border bg-raised p-3 outline-none focus-visible:ring-2 focus-visible:ring-brand-text"
+            />
+            <p className="mt-2 text-small font-semibold">Wortanzahl: {wordCount(text)}</p>
+          </div>
+        ) : teil.speaking ? (
+          <OralRoom teil={teil} draft={speaking} onDraft={setSpeaking} secondsLeft={null} audioScope="uebung" />
+        ) : (
+          <ExamQuestions
+            teil={teil}
+            answers={answers}
+            onAnswer={feedback ? undefined : (itemId, optionId) => setAnswers((current) => ({ ...current, [itemId]: optionId }))}
+            reveal={Boolean(feedback)}
+            locked={Boolean(feedback)}
+          />
+        )
+      }
+      footer={
+        <div className="space-y-3">
+          {feedback && !objective ? (
+            <Card className="space-y-2 p-4">
+              <h2 className="text-h3 font-semibold">
+                {feedback.score} / {feedback.maxScore}
+              </h2>
+              <p className="text-small text-muted">
+                {feedback.summary}
+                {pending ? " Die Einschätzung wird noch abgeglichen." : ""}
+                {feedback.source === "gemini" ? " Einschätzung mit Gemini." : " Demo-Einschätzung."}
+              </p>
+            </Card>
+          ) : null}
+          {actions}
         </div>
-        <h1 className="mt-3 text-h1 font-semibold">
-          Teil {teil.number} · {teil.title}
-        </h1>
-        <p className="mt-2 max-w-2xl text-muted">{teil.instruction}</p>
-        <p className="mt-2 text-small text-muted">Im Training darfst du Texte erneut abspielen. Die Lösung kommt direkt nach dem Abgeben.</p>
-      </div>
-
-      {clips.map((stimulus) => {
-        if (stimulus.kind !== "audio") return null;
-        const body = audioManifest.clips[stimulus.audio.id]?.src;
-        const situation = audioManifest.clips[`${stimulus.audio.id}__situation`]?.src;
-        return (
-          <Card key={stimulus.id} className="space-y-2 p-4">
-            <p className="text-small font-semibold">{stimulus.audio.situation || "Hörtext"}</p>
-            <p className="text-micro text-muted">
-              In der Prüfung: {stimulus.audio.plays === 2 ? "zweimal" : "einmal"}
-              {stimulus.audio.readSeconds ? ` · ${stimulus.audio.readSeconds} Sekunden zum Lesen` : ""}
-            </p>
-            {situation ? <audio controls src={situation} preload="none" className="w-full" /> : null}
-            {body ? <audio controls src={body} preload="none" className="w-full" /> : <p className="text-small text-danger">Audiodatei fehlt.</p>}
-          </Card>
-        );
-      })}
-
-      <Stimuli teil={teil} />
-      <SolvedExample teil={teil} />
-
-      {teil.writing ? <SchreibenTeil teil={teil} text={text} onText={setText} /> : null}
-      {teil.speaking ? (
-        <SprechenTeil teil={teil} draft={speaking} topicId={topic} audioScope="uebung" onDraft={setSpeaking} onTopic={setTopic} />
-      ) : null}
-      {objective ? (
-        <TeilQuestions
-          teil={teil}
-          answers={answers}
-          onAnswer={feedback ? undefined : (itemId, optionId) => setAnswers((current) => ({ ...current, [itemId]: optionId }))}
-          reveal={Boolean(feedback)}
-          locked={Boolean(feedback)}
-        />
-      ) : null}
-
-      {feedback && !objective ? (
-        <Card className="space-y-2 p-4">
-          <h2 className="text-h3 font-semibold">
-            {feedback.score} / {feedback.maxScore}
-          </h2>
-          <p className="text-small text-muted">
-            {feedback.summary}
-            {pending ? " Die Einschätzung wird noch abgeglichen." : ""}
-            {feedback.source === "gemini" ? " Einschätzung mit Gemini." : " Demo-Einschätzung."}
-          </p>
-          <ul className="space-y-2">
-            {feedback.criteria?.map((criterion) => (
-              <li key={criterion.id} className="text-small">
-                <span className="font-semibold">
-                  {criterion.label}: {criterion.points}/{criterion.max}.
-                </span>{" "}
-                {criterion.comment}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
-
-      {!feedback ? (
-        <Button onClick={() => void submit()}>Abgeben</Button>
-      ) : (
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setFeedback(null);
-            setAnswers({});
-          }}
-        >
-          Nochmal versuchen
-        </Button>
-      )}
-    </div>
+      }
+    />
   );
 }
