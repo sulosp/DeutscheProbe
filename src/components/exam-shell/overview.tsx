@@ -48,19 +48,28 @@ export function OverviewDrawer({
       <button type="button" className="absolute inset-0 bg-overlay" aria-label="Übersicht schließen" onClick={onClose} />
       <div
         ref={panel}
+        id="exam-overview"
         role="dialog"
         aria-modal="true"
         aria-label="Aufgabenübersicht"
         className="relative flex max-h-[70vh] w-full flex-col bg-foreground text-surface dark:bg-sunken dark:text-foreground"
       >
-        <div className="flex items-center justify-between px-4 py-3">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
           <p className="text-small font-bold">Übersicht</p>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             <button type="button" className="rounded-full px-3 py-1 text-small font-semibold" aria-label="Zurück" onClick={() => scroller.current?.scrollBy({ left: -280, behavior: "smooth" })}>
               ←
             </button>
             <button type="button" className="rounded-full px-3 py-1 text-small font-bold text-streak" aria-label="Weiter" onClick={() => scroller.current?.scrollBy({ left: 280, behavior: "smooth" })}>
               →
+            </button>
+            <button
+              type="button"
+              aria-label="Übersicht schließen"
+              onClick={onClose}
+              className="grid h-9 w-9 place-items-center rounded-full border border-current text-lg font-bold leading-none"
+            >
+              <span aria-hidden="true">×</span>
             </button>
           </div>
         </div>

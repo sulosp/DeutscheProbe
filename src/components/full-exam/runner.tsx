@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserText, ExamShell } from "@/components/exam-shell/shell";
 import { ExamQuestions } from "@/components/exam-shell/questions";
 import { overviewCards, workMinutes, writingExtras } from "@/components/exam-shell/fields";
@@ -137,8 +137,14 @@ export function FullExamStart({ exam }: { exam: MockExam }) {
 export function FullExamRunner() {
   const router = useRouter();
   const ready = useIsClient();
-  const { session, patch, clear } = useFullExamSession();
+  const { session, patch: writeSession, clear } = useFullExamSession();
   const exam = session ? getMock(session.mockId) : null;
+  const patch = useCallback(
+    (change: (session: FullExamSession) => FullExamSession) => {
+      writeSession((current) => holdLockedModule(exam, current, change(current)));
+    },
+    [writeSession, exam],
+  );
   const seconds = useCountdown(session?.endsAt ?? null);
   const fired = useRef("");
   const [confirm, setConfirm] = useState<"cancel" | "finish" | null>(null);
@@ -147,6 +153,30 @@ export function FullExamRunner() {
     if (!ready) return;
     if (!session || !exam) router.replace("/probe");
   }, [ready, session, exam, router]);
+
+  useEffect(() => {
+    if (!session || !exam) return;
+    const locked = new Set(session.lockedModuleIds ?? []);
+    const current = exam.modules[session.moduleIndex];
+    if (!current || !locked.has(current.id) || session.phase === "break") return;
+    patch((value) => value);
+  }, [session, exam, patch]);
+
+  useEffect(() => {
+    if (!session || !exam) return;
+    const marker = { deutscheprobeModule: session.moduleIndex, sessionId: session.id };
+    if (history.state?.deutscheprobeModule !== marker.deutscheprobeModule || history.state?.sessionId !== marker.sessionId) {
+      history.pushState(marker, "");
+    }
+    const onPop = () => {
+      const locked = new Set(session.lockedModuleIds ?? []);
+      const wanted = history.state?.deutscheprobeModule;
+      const wantedModule = typeof wanted === "number" ? exam.modules[wanted] : undefined;
+      if (wantedModule && locked.has(wantedModule.id)) history.pushState(marker, "");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [session, exam]);
 
   useEffect(() => {
     if (!session || !exam || session.mode === "training") return;
@@ -316,6 +346,7 @@ export function FullExamRunner() {
           answers={session.answers}
           onAnswer={(itemId, optionId) => patch((current) => ({ ...current, answers: { ...current.answers, [itemId]: optionId } }))}
           onPlayback={(hoeren: HoerenPlayback) => patch((current) => ({ ...current, hoeren }))}
+          onRequestFinish={() => setConfirm("finish")}
           onDone={() =>
             patch((current) => ({
               ...current,
@@ -327,7 +358,7 @@ export function FullExamRunner() {
         />
       ) : null}
       {session.phase === "run" && part && part.skill !== "hoeren" ? (
-        <ModuleRun exam={paper} module={part} session={session} patch={patch} secondsLeft={seconds} />
+        <ModuleRun exam={paper} module={part} session={session} patch={patch} secondsLeft={seconds} onFinish={() => setConfirm("finish")} />
       ) : null}
 
       <Modal open={confirm !== null} title={confirm === "cancel" ? "Prüfung abbrechen?" : "Modul beenden?"} onClose={() => setConfirm(null)}>
@@ -370,6 +401,23 @@ function clockLastIndex(exam: MockExam, moduleIndex: number) {
   return last;
 }
 
+function finishedModuleIds(exam: MockExam, moduleIndex: number) {
+  const current = exam.modules[moduleIndex];
+  if (!current) return [];
+  const leadId = current.sharedClockWith ?? current.id;
+  return exam.modules.filter((entry) => entry.id === leadId || entry.sharedClockWith === leadId).map((entry) => entry.id);
+}
+
+function holdLockedModule(exam: MockExam | null, current: FullExamSession, next: FullExamSession) {
+  if (!exam) return next;
+  const locked = new Set(next.lockedModuleIds ?? []);
+  const target = exam.modules[next.moduleIndex];
+  if (!target || !locked.has(target.id) || next.phase === "break") return next;
+  const forward = exam.modules.findIndex((entry, index) => index > next.moduleIndex && !locked.has(entry.id));
+  if (forward < 0) return { ...next, phase: "results" as const, status: "review" as const, endsAt: null, hoeren: null };
+  return { ...next, moduleIndex: forward, phase: "module-intro" as const, teilIndex: 0, endsAt: null, hoeren: null };
+}
+
 function closeModule(exam: MockExam, patch: (change: (session: FullExamSession) => FullExamSession) => void) {
   patch((current) => {
     const last = clockLastIndex(exam, current.moduleIndex);
@@ -384,10 +432,11 @@ function closeModule(exam: MockExam, patch: (change: (session: FullExamSession) 
       }
     });
     const part = exam.modules[last];
-    const atLast = { ...current, moduleIndex: last };
+    const lockedModuleIds = [...new Set([...(current.lockedModuleIds ?? []), ...finishedModuleIds(exam, current.moduleIndex)])];
+    const atLast = { ...current, moduleIndex: last, lockedModuleIds };
     const gap = exam.breaks.find((item) => item.afterModuleId === part?.id);
     if (gap) {
-      return { ...atLast, phase: "break", endsAt: now + gap.minutes * 60 * 1000, hoeren: null, moduleTiming };
+      return { ...atLast, phase: "break" as const, endsAt: now + gap.minutes * 60 * 1000, hoeren: null, moduleTiming };
     }
     return advance(exam, atLast, moduleTiming);
   });
@@ -398,7 +447,9 @@ function advanceAfterModule(exam: MockExam, moduleIndex: number, patch: (change:
 }
 
 function advance(exam: MockExam, current: FullExamSession, moduleTiming: FullExamSession["moduleTiming"]): FullExamSession {
-  const next = current.moduleIndex + 1;
+  const locked = new Set(current.lockedModuleIds ?? []);
+  let next = current.moduleIndex + 1;
+  while (next < exam.modules.length && locked.has(exam.modules[next].id)) next += 1;
   if (next >= exam.modules.length) {
     return { ...current, phase: "results", status: "review", endsAt: null, hoeren: null, moduleTiming };
   }
@@ -505,19 +556,23 @@ function ModuleRun({
   session,
   patch,
   secondsLeft,
+  onFinish,
 }: {
   exam: MockExam;
   module: ExamModule;
   session: FullExamSession;
   patch: (change: (session: FullExamSession) => FullExamSession) => void;
   secondsLeft: number | null;
+  onFinish: () => void;
 }) {
   const leadId = module.sharedClockWith ?? module.id;
   const group = exam.modules.filter((entry) => entry.id === leadId || entry.sharedClockWith === leadId);
   const [viewId, setViewId] = useState(module.id);
   const [localTeil, setLocalTeil] = useState(session.teilIndex);
   const shown = group.find((entry) => entry.id === viewId) ?? module;
-  const grouped = group.length > 1;
+  const lockedIds = new Set(session.lockedModuleIds ?? []);
+  const moduleLocked = lockedIds.has(shown.id);
+  const grouped = group.filter((entry) => !lockedIds.has(entry.id)).length > 1;
   const teilIndex = grouped ? localTeil : session.teilIndex;
   const teil = shown.teile[teilIndex] ?? shown.teile[0];
   if (!teil) return null;
@@ -536,7 +591,7 @@ function ModuleRun({
     <div className="space-y-3">
       {grouped ? (
         <div className="flex gap-2 overflow-x-auto">
-          {group.map((entry) => (
+          {group.filter((entry) => !lockedIds.has(entry.id)).map((entry) => (
             <button
               key={entry.id}
               type="button"
@@ -561,8 +616,8 @@ function ModuleRun({
       page={teil.number}
       total={shown.teile.length}
       onPrev={teilIndex > 0 ? () => openTeil(teilIndex - 1) : undefined}
-      onNext={teilIndex < shown.teile.length - 1 ? () => openTeil(teilIndex + 1) : undefined}
-      cards={overviewCards(shown, session.answers, teil.id, session.writing)}
+      onNext={teilIndex < shown.teile.length - 1 ? () => openTeil(teilIndex + 1) : onFinish}
+      cards={overviewCards(module, session.answers, teil.id, session.writing)}
       onJump={(cardId, taskId) => {
         const index = shown.teile.findIndex((entry) => entry.id === cardId);
         if (index >= 0) openTeil(index);
@@ -599,7 +654,11 @@ function ModuleRun({
             <h2 className="font-bold">1. Schreiben Sie Ihren Text in dieses Feld.</h2>
             <textarea
               value={draft}
-              onChange={(event) => patch((current) => ({ ...current, writing: { ...current.writing, [teil.id]: event.target.value } }))}
+              readOnly={moduleLocked}
+              onChange={(event) => {
+                if (moduleLocked) return;
+                patch((current) => ({ ...current, writing: { ...current.writing, [teil.id]: event.target.value } }));
+              }}
               aria-label="Ihren Text schreiben"
               className="mt-3 min-h-[24rem] w-full flex-1 rounded-xl border border-border bg-raised p-3 outline-none focus-visible:ring-2 focus-visible:ring-brand-text"
             />
@@ -617,7 +676,8 @@ function ModuleRun({
           <ExamQuestions
             teil={teil}
             answers={session.answers}
-            onAnswer={(itemId, optionId) => patch((current) => ({ ...current, answers: { ...current.answers, [itemId]: optionId } }))}
+            locked={moduleLocked}
+            onAnswer={moduleLocked ? undefined : (itemId, optionId) => patch((current) => ({ ...current, answers: { ...current.answers, [itemId]: optionId } }))}
           />
         ) : null
       }

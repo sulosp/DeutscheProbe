@@ -20,6 +20,7 @@ export function HoerenPlayer({
   onAnswer,
   onPlayback,
   onDone,
+  onRequestFinish,
 }: {
   module: ExamModule;
   playback: HoerenPlayback;
@@ -28,6 +29,7 @@ export function HoerenPlayer({
   onAnswer: (itemId: string, optionId: string) => void;
   onPlayback: (next: HoerenPlayback) => void;
   onDone: () => void;
+  onRequestFinish?: () => void;
 }) {
   const timeline = useMemo(() => buildHoerenTimeline(module, audioManifest), [module]);
   const step = timeline[playback.stepIndex];
@@ -132,7 +134,7 @@ export function HoerenPlayer({
       page={teil?.number ?? 1}
       total={module.teile.length}
       onPrev={viewIndex > 0 ? () => setViewTeil(viewIndex - 1) : undefined}
-      onNext={viewIndex < module.teile.length - 1 ? () => setViewTeil(viewIndex + 1) : undefined}
+      onNext={viewIndex < module.teile.length - 1 ? () => setViewTeil(viewIndex + 1) : onRequestFinish}
       cards={overviewCards(module, answers, teil?.id ?? "")}
       onJump={(cardId) => {
         const index = module.teile.findIndex((entry) => entry.id === cardId);

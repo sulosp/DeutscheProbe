@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { BrowserText, ExamShell } from "@/components/exam-shell/shell";
 import { ExamQuestions } from "@/components/exam-shell/questions";
 import { HoerenStage } from "@/components/exam-shell/hoeren-stage";
@@ -23,6 +24,8 @@ export function PracticeTeil({ module, teil }: { module: ExamModule; teil: Teil 
   const [topic, setTopic] = useState("");
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [pending, setPending] = useState(false);
+  const router = useRouter();
+  const teilIndex = module.teile.findIndex((entry) => entry.id === teil.id);
   const objective = !teil.writing && !teil.speaking;
 
   async function submit() {
@@ -108,6 +111,8 @@ export function PracticeTeil({ module, teil }: { module: ExamModule; teil: Teil 
       workMinutes={workMinutes(teil, module)}
       page={teil.number}
       total={module.teile.length}
+      onPrev={teilIndex > 0 ? () => router.push(`/ueben/${module.skill}/teil/${module.teile[teilIndex - 1].id}`) : undefined}
+      onNext={teilIndex >= 0 && teilIndex < module.teile.length - 1 ? () => router.push(`/ueben/${module.skill}/teil/${module.teile[teilIndex + 1].id}`) : undefined}
       cards={overviewCards(module, answers, teil.id, { [teil.id]: text })}
       onJump={jump}
       stimulus={

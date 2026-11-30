@@ -38,6 +38,8 @@ export type FullExamSession = {
   prepNotes: string;
   feedback: Record<string, Feedback>;
   moduleTiming: Record<string, { startedAt: number; endedAt?: number }>;
+  /** Module ids that are finished. A reload keeps them closed. */
+  lockedModuleIds: string[];
 };
 
 const listeners = new Set<() => void>();
@@ -54,6 +56,7 @@ function parse(raw: string): FullExamSession | null {
     data.feedback ??= {};
     data.moduleTiming ??= {};
     data.prepNotes ??= "";
+    data.lockedModuleIds = Array.isArray(data.lockedModuleIds) ? data.lockedModuleIds : [];
     return data;
   } catch {
     return null;
@@ -119,6 +122,7 @@ export function useFullExamSession() {
         prepNotes: "",
         feedback: {},
         moduleTiming: {},
+        lockedModuleIds: [],
       };
       commit(next);
       return next;
