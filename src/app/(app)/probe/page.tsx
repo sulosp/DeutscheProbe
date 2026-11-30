@@ -27,24 +27,32 @@ function GoetheProbe() {
     let cancel = false;
     setExam(null);
     setError("");
+    const listed = listMocks().find((item) => item.n === selected);
+    if (listed && !listed.available) {
+      setError("in Vorbereitung");
+      return;
+    }
     getMock(selected)
       .then((next) => {
-        if (!cancel) setExam(next);
+        if (cancel) return;
+        if (!next) setError("in Vorbereitung");
+        else setExam(next);
       })
       .catch(() => {
-        if (!cancel) setError("Dieser Satz ist noch nicht geladen.");
+        if (!cancel) setError("in Vorbereitung");
       });
     return () => {
       cancel = true;
     };
   }, [selected]);
 
+  const listed = selected ? listMocks().find((item) => item.n === selected) : undefined;
   if (!selected) return <SetPicker />;
-  if (error) {
+  if ((listed && !listed.available) || error) {
     return (
-      <Card className="space-y-3 p-5">
+      <Card className="space-y-3 p-5 text-muted">
         <h1 className="text-h2 font-semibold">Satz {selected}</h1>
-        <p className="text-muted">{error}</p>
+        <p>{error || "in Vorbereitung"}</p>
         <Button href="/probe">Anderen Satz wählen</Button>
       </Card>
     );

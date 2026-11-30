@@ -1,23 +1,23 @@
 import type { AudioScript, ExamModule, MockExam, Teil } from "@/lib/exam-model";
 import type { Skill } from "@/lib/types";
-import { goetheB1Mock } from "@/content/exams/goethe-b1/mock-1";
-import { fixtureExtras, fixtureSet2, fixtureSet3, fixtureTopics } from "@/lib/__fixtures__/goethe-b1-sets";
 
 /**
- * Until Dev exports listMocks, getMock and teileForSkill, these functions serve the
- * current Goethe-B1 mock plus two fixtures. Replace the bodies in one place when that
- * module exists. Do not import it before it is on master: Next would fail the build.
+ * TODO(#17): After https://github.com/sulosp/DeutscheProbe/pull/17 is on master,
+ * delete the local fallback below and switch these three exports in one step:
  *
- * Screens read listMocks() and the Teil arrays. They do not assume a set count,
- * a part count, or how many texts, items, or speakers a Teil contains.
+ * export { listMocks, getMock, teileForSkill } from "@/content/exams";
+ * export type { MockListItem, TaggedTeil } from "@/content/exams";
+ *
+ * Do not import that module before the PR is merged. The functions are not there yet,
+ * and a static import fails the Next build.
  */
+const USE_DEV_DATA = false;
 
 export type MockListItem = {
   n: number;
   id: string;
   title: string;
   topics?: string;
-  fixture?: boolean;
   available: boolean;
 };
 
@@ -26,25 +26,35 @@ export type TaggedTeil = {
   id: string;
   number: number;
   title: string;
+  instruction: string;
+  skill: Skill;
   available: boolean;
-  fixture?: boolean;
 };
 
 export type TeilSpeaker = { id: string; name: string; role?: "moderator" | "guest" };
 
-export type TeilExtras = {
-  playCount?: number;
+export type Assignment = "A" | "B" | "choose" | "assigned";
+
+type HoerenFields = {
+  playCount?: 1 | 2;
   readingSeconds?: number;
   hasExample?: boolean;
   speakers?: TeilSpeaker[];
-  showBullets?: boolean;
-  bullets?: string[];
-  post?: { author: string; date: string; time: string; text: string };
-  assignment?: "A" | "B";
-  partnerPresentation?: string;
 };
 
-type HoerenDefaults = { playCount: number; readingSeconds: number; hasExample: boolean };
+type WritingFields = {
+  showBullets?: boolean;
+  bullets: string[];
+  post?: { author: string; date: string; time: string; text: string };
+};
+
+type SpeakingFields = {
+  assignment?: Assignment;
+  partnerPresentation?: string;
+  topics?: { id: string; title: string; prompts: string[] }[];
+};
+
+type HoerenDefaults = { playCount: 1 | 2; readingSeconds: number; hasExample: boolean };
 type SchreibenDefaults = { minutes: number; targetWords: number; showBullets: boolean };
 
 /** Used only when the matching field is missing on the Teil and on the clip. */
@@ -66,6 +76,50 @@ export const teilDefaults = {
 const hoerenFallback: HoerenDefaults = { playCount: 1, readingSeconds: 0, hasExample: false };
 const schreibenFallback: SchreibenDefaults = { minutes: 0, targetWords: 0, showBullets: true };
 
+const TEIL_META: Record<string, { title: string; instruction: string }[]> = {
+  hoeren: [
+    { title: "Kurze Texte", instruction: "Sie hören fünf kurze Texte, jeden zweimal. Zu jedem Text gibt es eine Richtig-oder-falsch-Aufgabe und eine Aufgabe mit a, b oder c. Das Beispiel ist schon gelöst." },
+    { title: "Monolog", instruction: "Sie hören einen Text einmal. Wählen Sie bei den Aufgaben 11 bis 15 die richtige Lösung a, b oder c." },
+    { title: "Gespräch", instruction: "Sie hören ein Gespräch einmal. Entscheiden Sie, ob die Aussagen 16 bis 22 richtig oder falsch sind." },
+    { title: "Diskussion", instruction: "Sie hören eine Diskussion im Radio zweimal. Wer sagt das? Wählen Sie bei den Aufgaben 23 bis 30 die passende Person. Das Beispiel ist schon gelöst." },
+  ],
+  lesen: [
+    { title: "Blog", instruction: "Lesen Sie den Text und die Aufgaben 1 bis 6. Ist die Aussage richtig oder falsch? Das Beispiel ist schon gelöst." },
+    { title: "Presse", instruction: "Lesen Sie die beiden Texte und wählen Sie bei den Aufgaben 7 bis 12 die richtige Lösung a, b oder c." },
+    { title: "Anzeigen", instruction: "Lesen Sie die Situationen 13 bis 19 und die Anzeigen a bis j. Welche Anzeige passt? Manchmal passt keine. Das Beispiel ist schon gelöst." },
+    { title: "Kommentare", instruction: "Lesen Sie die Frage und die Kommentare. Ist die Person für den Vorschlag? Das Beispiel ist schon gelöst." },
+    { title: "Regeln", instruction: "Lesen Sie den Text und wählen Sie bei den Aufgaben 27 bis 30 die richtige Lösung a, b oder c." },
+  ],
+  schreiben: [
+    { title: "E-Mail", instruction: "Schreiben Sie eine informelle E-Mail, etwa 80 Wörter. Gehen Sie auf alle drei Punkte ein." },
+    { title: "Meinung", instruction: "Schreiben Sie Ihre Meinung ins Gästebuch, etwa 80 Wörter. Es gibt keine Leitpunkte." },
+    { title: "Kurze Nachricht", instruction: "Schreiben Sie eine halbformelle Nachricht, etwa 40 Wörter. Gehen Sie auf die Punkte ein und vergessen Sie Anrede und Gruß nicht." },
+  ],
+  sprechen: [
+    { title: "Gemeinsam planen", instruction: "Planen Sie mit Ihrer Partnerin etwa drei Minuten. Gehen Sie auf alle vier Punkte ein und reagieren Sie auf Ihre Partnerin." },
+    { title: "Präsentation", instruction: "Sie bekommen ein festes Thema. Sprechen Sie etwa drei Minuten. Die fünf Folien geben die Reihenfolge vor." },
+    { title: "Nachfragen", instruction: "Hören Sie den Vortrag Ihrer Partnerin. Geben Sie eine Rückmeldung, stellen Sie eine Frage und antworten Sie. Etwa zwei Minuten." },
+  ],
+};
+
+const TOPICS: Record<number, string> = {
+  1: "Stadtwerke · Eisenbahnmuseum · Hofgarten · Handys in der Schule · Umzug nach Kirchfeld · Bibliothek verleiht Werkzeug · Marktstraße · Essen bei Mira · Bildschirmzeit · Absage Sprachkurs · Abschiedsfeier · Homeoffice oder Verkehr",
+  2: "Zahnarzt · Schokoladenmanufaktur · WG-Suche · Nachbarschaftslärm · Freiwilligenjahr im Tierheim · Repair-Café · Reste im Restaurant · Dank für die Umzugshilfe · Leben ohne Auto · Heizung kaputt · Picknick für den Kurs · Offline-Urlaub oder WG",
+  3: "Fahrradverleih · Bootsfahrt · Ferienjob · Ausbildung oder Studium · Umzug aufs Land · Stadtimkerei · Tempolimit 30 · Kochkurs · Schulbeginn · verpasste Kurstermine · Besuch im Krankenhaus · Instrument oder Bargeld",
+  4: "Stadtfest · Radiostudio · Smartphone lernen · Digitale Hilfe · Erster Job im Café · Saatgutbibliothek · Schuluniform · Prüfung bestanden · Haustiere in der Wohnung · freier Vormittag · Flohmarkt im Hof · Landleben oder Schuluniform",
+  5: "Internet-Hotline · Sprachreise · Hund im Mietshaus · Autofreie Innenstadt · Sprachkurs in Wien · Kletterboom · Handyfreie Restaurants · Festival · Online-Shopping · Party ankündigen · Radausflug · Online-Lernen oder regionale Lebensmittel",
+  6: "Hotel · Hafenrundfahrt · Geschenk für die Mutter · Lesen Jugendliche noch? · Fahrradreise an der Donau · Wochenmarkt · Hunde im Büro · Neuer Job · Smartphones für Kinder · Kurs wechseln · Geburtstagsüberraschung · Nebenjob oder autofreie Innenstadt",
+  7: "Brücke gesperrt · Bio-Bauernhof · Schüleraustausch · Hausaufgaben · Ein Jahr ohne Auto · Lesepaten · Kostenloser Nahverkehr · Geburtstag verpasst · Freiwilliges Jahr · Vertrag pausieren · Nachbarschaftsfest · Teilzeit oder Haustiere",
+  8: "Werkstatt · Glasbläserei · Klassenfahrt · Leistungssport · Neue Nachbarn · Secondhand · Zuckersteuer · Fahrrad repariert · Fleisch in der Kantine · Danke an die Lehrerin · Umzugshilfe · Wählen mit 16 oder Sport im Verein",
+  9: "Gewinnspiel · Stadionführung · Wohnen für Hilfe · Untermiete · Austausch in der Schweiz · Kino im Park · Hausaufgaben · Deutsch lernen · Sonntags einkaufen · voller Fahrradkeller · Sprachcafé · Soziale Medien oder kostenlose Museen",
+  10: "Kino-Hotline · Plastik vermeiden · Meer oder Berge · Fleisch ja oder nein · Hochzeit im Dorf · Sprachlern-Apps · Feuerwerk an Silvester · Wohnung gefunden · Stars als Vorbilder · verlorenes Buch · Kurzurlaub · Auslandsjahr oder täglich kochen",
+  11: "Bergrettung · Salzbergwerk · Homeoffice · Vier-Tage-Woche · Nachtdienst · Foodsharing · Wahlrecht ab 16 · Gastfamilie · Prüfungen · Abschied vom Verein · Kochabend · Großeltern oder Homeoffice",
+  12: "Tierarzt-Notdienst · Kletterhalle · Taschengeld · Bargeld oder Karte · Neuer Chor · E-Sport · Mehr Homeoffice · Vergessener Geburtstag · Erreichbar im Urlaub · Termin absagen · Hilfe für den Nachbarn · Gebrauchte Kleidung oder Ganztagsschule",
+  13: "Verkehrsfunk · Stadtrundfahrt · Konzertkarten · Musikunterricht · Rückkehr in die Heimatstadt · Leihläden · Plastikfreie Supermärkte · Straßenfest · Kostenloser Nahverkehr · Referat verschieben · Ausflug mit Kindern · Handy im Restaurant oder eigenes Auto",
+  14: "Reisebüro · Dampferfahrt · Studium im Ausland · E-Sport · Studium mit 40 · Bücherschrank · Tiere im Zirkus · Tanzkurs · Mehr Grün · Waschmaschine defekt · Wohnung renovieren · Papier oder Verantwortung im Haushalt",
+  15: "Stadtbibliothek · Zeppelin-Museum · Führerschein mit 17 · Begleitetes Fahren · Ferien auf dem Bauernhof · Schwimmkurse · Sonntagsfahrverbot · Freund zieht weg · Lernen mit Programmen · Weiterbildung · Spendenlauf · Senioren-WG oder Zug statt Flug",
+};
+
 function defined<T>(value: T | undefined): value is T {
   return value !== undefined;
 }
@@ -74,86 +128,61 @@ function firstDefined<T>(...values: (T | undefined)[]): T | undefined {
   return values.find(defined);
 }
 
-function setId(n: number) {
+function mockId(n: number) {
   return `goethe-b1-mock-${n}`;
 }
 
-const fixtureByN: Record<number, MockExam> = { 2: fixtureSet2, 3: fixtureSet3 };
-
-function loadedExam(n: number): MockExam | null {
-  if (n === 1) return goetheB1Mock;
-  return fixtureByN[n] ?? null;
+function teilId(n: number, skill: string, number: number) {
+  if (n === 1) return `gb1-${skill}-${number}`;
+  return `gb1-m${String(n).padStart(2, "0")}-${skill}-${number}`;
 }
 
-/** Stand-in catalog. The picker and the chips follow this array; they do not hardcode its length. */
-const FALLBACK_LAST_N = 15;
+function unavailable(message: string): never {
+  throw new Error(message);
+}
 
 export function listMocks(): MockListItem[] {
-  const loaded: MockListItem[] = [1, 2, 3].flatMap((n) => {
-    const exam = loadedExam(n);
-    if (!exam) return [];
-    const fixture = n === 2 || n === 3;
-    return [
-      {
-        n,
-        id: exam.id,
-        title: exam.title,
-        topics: fixture ? fixtureTopics[n] : "Aktueller Modellsatz",
-        fixture,
-        available: true,
-      },
-    ];
-  });
-  const rest: MockListItem[] = [];
-  for (let n = loaded.length + 1; n <= FALLBACK_LAST_N; n += 1) {
-    rest.push({
+  if (USE_DEV_DATA) unavailable("Switch listMocks to the re-export from @/content/exams.");
+  return Array.from({ length: 15 }, (_, index) => {
+    const n = index + 1;
+    return {
       n,
-      id: setId(n),
+      id: mockId(n),
       title: `Goethe-Zertifikat B1 · Modellsatz ${n}`,
-      available: false,
-    });
-  }
-  return [...loaded, ...rest];
+      topics: TOPICS[n],
+      available: n === 1,
+    };
+  });
 }
 
-export async function getMock(n: number): Promise<MockExam> {
+export async function getMock(n: number): Promise<MockExam | null> {
+  if (USE_DEV_DATA) unavailable("Switch getMock to the re-export from @/content/exams.");
   if (process.env.NODE_ENV !== "production" && typeof window !== "undefined" && window.localStorage.getItem("dp-fixture-delay") === "1") {
     await new Promise((resolve) => window.setTimeout(resolve, 1600));
   }
-  if (n === 1) {
-    const mod = await import("@/content/exams/goethe-b1/mock-1");
-    return mod.goetheB1Mock;
-  }
-  const fixture = fixtureByN[n];
-  if (!fixture) throw new Error(`Modellsatz ${n} ist noch nicht geladen.`);
-  return fixture;
+  if (n !== 1) return null;
+  const mod = await import("@/content/exams/goethe-b1/mock-1");
+  return mod.goetheB1Mock;
 }
 
 export function teileForSkill(skill: Skill): TaggedTeil[] {
-  const sets = listMocks();
-  const titles = new Map<number, string>();
-  for (const set of sets) {
-    const part = loadedExam(set.n)?.modules.find((module) => module.skill === skill);
-    for (const teil of part?.teile ?? []) {
-      if (!titles.has(teil.number)) titles.set(teil.number, teil.title);
-    }
-  }
+  if (USE_DEV_DATA) unavailable("Switch teileForSkill to the re-export from @/content/exams.");
+  const parts = TEIL_META[skill] ?? [];
   const rows: TaggedTeil[] = [];
-  for (const [number, title] of [...titles.entries()].sort((a, b) => a[0] - b[0])) {
-    for (const set of sets) {
-      const teil = loadedExam(set.n)
-        ?.modules.find((module) => module.skill === skill)
-        ?.teile.find((entry) => entry.number === number);
+  parts.forEach((part, index) => {
+    const number = index + 1;
+    for (let n = 1; n <= listMocks().length; n += 1) {
       rows.push({
-        n: set.n,
-        id: teil?.id ?? `${set.id}-${skill}-${number}`,
+        n,
+        id: teilId(n, skill, number),
         number,
-        title: teil?.title ?? title,
-        available: Boolean(teil),
-        fixture: set.fixture,
+        title: part.title,
+        instruction: part.instruction,
+        skill,
+        available: n === 1,
       });
     }
-  }
+  });
   return rows;
 }
 
@@ -175,6 +204,7 @@ export async function resolveTeil(teilId: string): Promise<{ n: number; exam: Mo
     .find((row) => row.id === teilId && row.available);
   if (!listed) return null;
   const exam = await getMock(listed.n);
+  if (!exam) return null;
   for (const part of exam.modules) {
     const teil = part.teile.find((entry) => entry.id === teilId);
     if (teil) return { n: listed.n, exam, module: part, teil };
@@ -182,9 +212,13 @@ export async function resolveTeil(teilId: string): Promise<{ n: number; exam: Mo
   return null;
 }
 
+function hoerenFields(teil: Teil): HoerenFields {
+  return teil as Teil & HoerenFields;
+}
+
 function speakersFor(teil: Teil): TeilSpeaker[] | undefined {
-  const extra = fixtureExtras[teil.id];
-  if (extra?.speakers?.length) return extra.speakers;
+  const listed = hoerenFields(teil).speakers;
+  if (listed?.length) return listed;
   const voiced = teil.stimuli.flatMap((stimulus) => (stimulus.kind === "audio" ? stimulus.audio.speakers : []));
   const people = voiced.filter((speaker) => speaker.role === "moderator" || speaker.role === "guest");
   if (!people.length || !teil.options?.length) return undefined;
@@ -192,20 +226,19 @@ function speakersFor(teil: Teil): TeilSpeaker[] | undefined {
   for (const speaker of people) unique.set(speaker.id, speaker);
   const roster = [...unique.values()];
   return teil.options.map((option, index) => {
-    const match =
-      roster.find((speaker) => option.label.includes(speaker.name) || speaker.name.includes(option.label)) ?? roster[index];
+    const match = roster.find((speaker) => option.label.includes(speaker.name) || speaker.name.includes(option.label)) ?? roster[index];
     const role = match?.role === "moderator" || match?.role === "guest" ? match.role : undefined;
     return { id: option.id, name: option.label, role };
   });
 }
 
 export function hoerenPresentation(teil: Teil, audio?: Pick<AudioScript, "plays" | "readSeconds"> | null) {
-  const extra = fixtureExtras[teil.id];
+  const fields = hoerenFields(teil);
   const defaults = teilDefaults.hoeren[teil.number] ?? hoerenFallback;
   return {
-    playCount: firstDefined(extra?.playCount, audio?.plays, defaults.playCount) ?? defaults.playCount,
-    readingSeconds: firstDefined(extra?.readingSeconds, audio?.readSeconds, defaults.readingSeconds) ?? defaults.readingSeconds,
-    hasExample: firstDefined(extra?.hasExample, defaults.hasExample) ?? defaults.hasExample,
+    playCount: firstDefined(fields.playCount, audio?.plays, defaults.playCount) ?? defaults.playCount,
+    readingSeconds: firstDefined(fields.readingSeconds, audio?.readSeconds, defaults.readingSeconds) ?? defaults.readingSeconds,
+    hasExample: firstDefined(fields.hasExample, defaults.hasExample) ?? defaults.hasExample,
     speakers: speakersFor(teil),
   };
 }
@@ -223,27 +256,29 @@ export function speakerColumnLabel(speaker: TeilSpeaker) {
 }
 
 export function schreibenPresentation(teil: Teil) {
-  const extra = fixtureExtras[teil.id];
-  const task = teil.writing;
+  const task = teil.writing as (NonNullable<Teil["writing"]> & WritingFields) | undefined;
   const defaults = teilDefaults.schreiben[teil.number] ?? schreibenFallback;
   return {
-    showBullets: firstDefined(extra?.showBullets, defaults.showBullets) ?? defaults.showBullets,
+    showBullets: firstDefined(task?.showBullets, defaults.showBullets) ?? defaults.showBullets,
     minutes: firstDefined(teil.suggestedMinutes, defaults.minutes) ?? defaults.minutes,
-    post: extra?.post,
+    post: task?.post,
     targetWords: firstDefined(task?.targetWords, defaults.targetWords) ?? defaults.targetWords,
-    bullets: extra?.bullets ?? task?.bullets ?? [],
+    bullets: task?.bullets ?? [],
   };
 }
 
 export function sprechenPresentation(teil: Teil, seed: string) {
-  const extra = fixtureExtras[teil.id];
-  const topics = teil.speaking?.topics ?? [];
-  let assignment = extra?.assignment;
-  if (!assignment && topics.length > 1) {
+  const task = teil.speaking as (NonNullable<Teil["speaking"]> & SpeakingFields) | undefined;
+  const topics = task?.topics ?? [];
+  const raw = task?.assignment;
+  const partnerPresentation = task?.partnerPresentation;
+  if (raw === "choose") return { choose: true as const, assignment: undefined, partnerPresentation };
+  if (raw === "A" || raw === "B") return { choose: false as const, assignment: raw, partnerPresentation };
+  if (topics.length > 1) {
     const hash = [...seed].reduce((sum, char) => sum + char.charCodeAt(0), 0);
-    assignment = hash % 2 === 0 ? "A" : "B";
+    return { choose: false as const, assignment: hash % 2 === 0 ? ("A" as const) : ("B" as const), partnerPresentation };
   }
-  return { assignment, partnerPresentation: extra?.partnerPresentation };
+  return { choose: false as const, assignment: undefined, partnerPresentation };
 }
 
 export function isWhoSays(teil: Teil) {

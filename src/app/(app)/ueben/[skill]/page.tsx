@@ -77,11 +77,11 @@ export default function SkillPage() {
               <div className="flex flex-wrap gap-2">
                 {chips.map((item) => {
                   const score = latest.get(item.id);
-                  const label = `Satz ${item.n}${item.fixture ? " · Fixture" : ""}${score !== undefined ? ` · ${score} %` : ""}`;
+                  const label = `Satz ${item.n}${score !== undefined ? ` · ${score} %` : ""}`;
                   if (!item.available) {
                     return (
-                      <span key={item.id} className="rounded-full bg-sunken px-3 py-1 text-small font-semibold text-muted">
-                        Satz {item.n} · Inhalt folgt
+                      <span key={item.id} aria-disabled="true" className="cursor-default rounded-full bg-sunken px-3 py-1 text-small font-semibold text-muted">
+                        Satz {item.n} · in Vorbereitung
                       </span>
                     );
                   }
