@@ -1,5 +1,5 @@
 import { getTask } from "@/content";
-import { findTeil } from "@/content/exams";
+import { loadTeil } from "@/content/exams";
 import { assessSpeaking, assessWriting } from "@/lib/scoring";
 import { assessSpeakingTask, assessWritingTask } from "@/lib/scoring-rules";
 import type { Feedback } from "@/lib/types";
@@ -22,8 +22,8 @@ export async function POST(request: Request) {
   const checklist = Array.isArray(body.checklist) ? body.checklist.map(String).slice(0, 12) : [];
   const durationSec = Number.isFinite(body.durationSec) ? Math.max(0, Math.round(body.durationSec ?? 0)) : 0;
 
-  const located = body.teilId ? findTeil(body.teilId) : null;
-  const examTeil = located && (!body.mockId || located.exam.id === body.mockId) ? located : null;
+  const located = body.teilId ? await loadTeil(body.teilId) : null;
+  const examTeil = located;
   const task = !examTeil && body.taskId ? getTask(body.taskId) : null;
   if (examTeil && !examTeil.teil.writing && !examTeil.teil.speaking) {
     return NextResponse.json({ error: "Für diesen Teil gibt es keine Texteinschätzung." }, { status: 400 });

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npx tsx scripts/validate-exams.ts && next build",
     "start": "next start",
     "lint": "eslint .",
     "audio": "npx tsx scripts/tts/export-audio.ts && python3 scripts/tts/build-audio.py",

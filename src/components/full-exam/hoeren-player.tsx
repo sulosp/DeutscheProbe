@@ -152,6 +152,7 @@ export function HoerenPlayer({
             </Button>
           </div>
         ) : null}
+        {!strict && step.stimulusId ? <Transcript module={module} stimulusId={step.stimulusId} /> : null}
         {!strict && step.kind === "audio" && !missing ? (
           <div className="mt-4 flex flex-wrap gap-2">
             <Button
@@ -208,5 +209,26 @@ export function HoerenPlayer({
         </div>
       ) : null}
     </div>
+  );
+}
+
+function Transcript({ module, stimulusId }: { module: ExamModule; stimulusId: string }) {
+  const lines = module.teile.flatMap((teil) => {
+    const clips = [
+      ...(teil.exampleStimulus?.kind === "audio" && teil.exampleStimulus.id === stimulusId ? [teil.exampleStimulus.audio] : []),
+      ...teil.stimuli.filter((stimulus) => stimulus.kind === "audio" && stimulus.id === stimulusId).map((stimulus) => (stimulus.kind === "audio" ? stimulus.audio : null)),
+    ];
+    return clips.flatMap((audio) => audio?.lines ?? []);
+  });
+  if (lines.length === 0) return null;
+  return (
+    <details className="mt-4 text-small">
+      <summary className="cursor-pointer font-semibold text-brand-text">Transkript</summary>
+      <div className="mt-2 space-y-1 text-muted">
+        {lines.map((line, index) => (
+          <p key={`${line.speaker}-${index}`}>{line.text}</p>
+        ))}
+      </div>
+    </details>
   );
 }

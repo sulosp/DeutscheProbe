@@ -82,6 +82,8 @@ export type Draft = {
 
 export type TaskResult = {
   taskId: string;
+  /** Model set this attempt belongs to, when it comes from a Modellsatz. */
+  mockId?: string;
   skill: Skill;
   answers: Record<string, string>;
   text: string;

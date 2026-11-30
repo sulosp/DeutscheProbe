@@ -1,4 +1,5 @@
 import { getTask } from "@/content";
+import { teileForSkill } from "@/content/exams";
 import { localDay } from "@/lib/format";
 import type { Attempt, Skill, Track } from "@/lib/types";
 
@@ -15,6 +16,14 @@ export function skillStat(track: Track, attempts: Attempt[], skill: Skill, sampl
     return track.sampleProgress[skill] ?? { percent: 0, done: 0, total: 0, points: 0 };
   }
   const relevant = attemptsFor(attempts, track.id).filter((attempt) => attempt.result.skill === skill);
+  if (track.id === "goethe-b1") {
+    const all = teileForSkill(skill);
+    const ids = new Set(all.map((teil) => teil.id));
+    const practiced = relevant.filter((attempt) => ids.has(attempt.result.taskId));
+    const done = new Set(practiced.map((attempt) => attempt.result.taskId)).size;
+    const percent = practiced.length ? Math.round(practiced.reduce((sum, attempt) => sum + attempt.result.feedback.percent, 0) / practiced.length) : 0;
+    return { percent, done, total: all.length, points: percent };
+  }
   if (relevant.length === 0) return { percent: 0, done: 0, total: 0, points: 0 };
   const percent = Math.round(relevant.reduce((sum, attempt) => sum + attempt.result.feedback.percent, 0) / relevant.length);
   return { percent, done: relevant.length, total: relevant.length, points: percent };
