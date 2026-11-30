@@ -1,27 +1,51 @@
+import { buildGoetheB1Mock } from "@/content/exams/goethe-b1/build";
+import type { GoetheB1Set } from "@/content/exams/goethe-b1/types";
+import { validateGoetheB1 } from "@/content/exams/validate";
 import type { MockExam } from "@/lib/exam-model";
 
 const cache = new Map<number, Promise<MockExam | null>>();
 
+const loaders: Record<number, () => Promise<{ goetheB1Set: GoetheB1Set }>> = {
+  2: () => import("./sets/s02"),
+  3: () => import("./sets/s03"),
+  4: () => import("./sets/s04"),
+};
+
+function remember(setNumber: number, pending: Promise<MockExam | null>) {
+  cache.set(setNumber, pending);
+  return pending.catch((error: unknown) => {
+    cache.delete(setNumber);
+    throw error;
+  });
+}
+
 /**
  * Loads one Goethe-B1 model set on demand.
- * Only sets that already have content resolve. The others resolve to null
- * so the screens can show "in Vorbereitung".
+ * Sets without texts resolve to null so the screens can show "in Vorbereitung".
  */
 export function loadGoetheB1Mock(setNumber: number): Promise<MockExam | null> {
-  if (setNumber !== 1) return Promise.resolve(null);
   const cached = cache.get(setNumber);
   if (cached) return cached;
-  const pending = import("./mock-1")
-    .then((mod) => ({ ...mod.goetheB1Mock, setNumber: 1 }))
-    .catch((error: unknown) => {
-      cache.delete(setNumber);
-      throw error;
-    });
-  cache.set(setNumber, pending);
-  return pending;
+  if (setNumber === 1) {
+    return remember(
+      1,
+      import("./mock-1").then((mod) => ({ ...mod.goetheB1Mock, setNumber: 1 })),
+    );
+  }
+  const loader = loaders[setNumber];
+  if (!loader) return Promise.resolve(null);
+  return remember(
+    setNumber,
+    loader().then((mod) => {
+      const exam = buildGoetheB1Mock(setNumber, mod.goetheB1Set);
+      const problems = validateGoetheB1(exam);
+      if (problems.length > 0) throw new Error(problems.join("\n"));
+      return exam;
+    }),
+  );
 }
 
 export async function loadAllGoetheB1Mocks() {
-  const exam = await loadGoetheB1Mock(1);
-  return exam ? [exam] : [];
+  const exams = await Promise.all([1, 2, 3, 4].map((setNumber) => loadGoetheB1Mock(setNumber)));
+  return exams.filter((exam): exam is MockExam => exam !== null);
 }
