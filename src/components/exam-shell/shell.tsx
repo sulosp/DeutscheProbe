@@ -31,18 +31,19 @@ export function ExamShell({
   onJump: (cardId: string, taskId: string) => void;
   footer?: ReactNode;
 }) {
-  const [split, setSplit] = useState(true);
   const [mobilePane, setMobilePane] = useState<"text" | "aufgaben">("text");
   const [overview, setOverview] = useState(false);
-  const listButton = useRef<HTMLButtonElement>(null);
+  const desktopList = useRef<HTMLButtonElement>(null);
+  const mobileList = useRef<HTMLButtonElement>(null);
 
   function closeOverview() {
     setOverview(false);
-    listButton.current?.focus();
+    const target = desktopList.current?.offsetParent ? desktopList.current : mobileList.current;
+    target?.focus();
   }
 
   return (
-    <div className="relative -mx-3 -my-5 flex flex-col bg-sunken px-3 py-3 md:-mx-6 md:-my-8 lg:h-[calc(100dvh-4rem)] lg:overflow-hidden lg:px-4">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-sunken">
       <div className="mb-3 flex items-center justify-between lg:hidden">
         <p className="text-small font-bold tabular-nums">
           {page} <span className="font-medium text-muted">| {total}</span>
@@ -56,7 +57,7 @@ export function ExamShell({
           </button>
         </div>
       </div>
-      <div className={cn("grid min-h-0 grid-cols-1 gap-3 lg:min-h-0 lg:flex-1 lg:pr-16", split ? "lg:grid-cols-2" : "lg:grid-cols-1")}>
+      <div className="grid min-h-0 grid-cols-1 gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-2">
         <section className={cn("min-h-0 overflow-y-auto rounded-2xl bg-raised p-4 shadow-sm lg:p-5", mobilePane === "aufgaben" && "max-lg:hidden")}>
           <h1 className="text-h2 font-bold">{title}</h1>
           <p className="mt-3 rounded-lg bg-foreground px-4 py-3 text-small font-bold text-surface dark:bg-sunken dark:text-foreground">{instruction}</p>
@@ -72,28 +73,32 @@ export function ExamShell({
         </section>
       </div>
 
-      <aside className="absolute bottom-4 right-2 top-4 hidden w-14 flex-col items-center lg:flex">
-        <p className="text-small font-bold tabular-nums">
-          {page}
-          <span className="block text-center font-medium text-muted">| {total}</span>
-        </p>
-        <div className="flex flex-1 flex-col items-center justify-center gap-2">
-          <button type="button" aria-label="Zurück" disabled={!onPrev} onClick={onPrev} className="grid h-12 w-10 place-items-center rounded-l-xl bg-sunken text-h3 font-bold text-muted disabled:opacity-40">
+      <nav className="mt-3 hidden shrink-0 items-center gap-3 border-t border-border bg-raised px-4 py-3 lg:grid lg:grid-cols-[1fr_auto_1fr]" aria-label="Teile">
+        <div className="flex items-center gap-3">
+          <button type="button" aria-label="Zurück" disabled={!onPrev} onClick={onPrev} className="grid h-12 w-12 place-items-center rounded-xl bg-sunken text-h3 font-bold text-muted disabled:opacity-40">
             ←
           </button>
-          <button type="button" aria-label="Weiter" disabled={!onNext} onClick={onNext} className="grid h-24 w-12 place-items-center rounded-l-2xl bg-brand-vivid text-h2 font-bold text-brand-foreground disabled:opacity-40">
+          <button
+            ref={desktopList}
+            type="button"
+            aria-label={overview ? "Übersicht schließen" : "Übersicht öffnen"}
+            aria-expanded={overview}
+            aria-controls="exam-overview"
+            onClick={() => setOverview((open) => !open)}
+            className="grid h-12 w-12 place-items-center rounded-lg bg-brand-vivid text-brand-foreground"
+          >
+            <ListIcon />
+          </button>
+        </div>
+        <p className="text-small font-bold tabular-nums">
+          {page} <span className="font-medium text-muted">| {total}</span>
+        </p>
+        <div className="flex justify-end">
+          <button type="button" aria-label="Weiter" disabled={!onNext} onClick={onNext} className="grid h-14 w-20 place-items-center rounded-xl bg-brand-vivid text-h2 font-bold text-brand-foreground disabled:opacity-40">
             →
           </button>
         </div>
-        <div className="grid gap-1">
-          <button type="button" aria-label="Eine Spalte" aria-pressed={!split} onClick={() => setSplit(false)} className={cn("grid h-9 w-9 place-items-center rounded-md", !split ? "bg-brand-vivid text-brand-foreground" : "bg-raised text-muted")}>
-            ▯
-          </button>
-          <button type="button" aria-label="Zwei Spalten" aria-pressed={split} onClick={() => setSplit(true)} className={cn("grid h-9 w-9 place-items-center rounded-md", split ? "bg-brand-vivid text-brand-foreground" : "bg-raised text-muted")}>
-            ▯▯
-          </button>
-        </div>
-      </aside>
+      </nav>
 
       <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-border bg-raised p-3 lg:hidden">
         <button type="button" aria-label="Zurück" disabled={!onPrev} onClick={onPrev} className="h-11 flex-1 rounded-full bg-sunken font-semibold disabled:opacity-40">
@@ -104,13 +109,13 @@ export function ExamShell({
         </button>
       </div>
       <button
-        ref={listButton}
+        ref={mobileList}
         type="button"
         aria-label={overview ? "Übersicht schließen" : "Übersicht öffnen"}
         aria-expanded={overview}
         aria-controls="exam-overview"
         onClick={() => setOverview((open) => !open)}
-        className="fixed bottom-20 left-4 z-30 grid h-12 w-12 place-items-center rounded-lg bg-brand-vivid text-brand-foreground lg:bottom-6 lg:left-72"
+        className="fixed bottom-20 left-4 z-30 grid h-12 w-12 place-items-center rounded-lg bg-brand-vivid text-brand-foreground lg:hidden"
       >
         <ListIcon />
       </button>
@@ -155,7 +160,7 @@ export function BrowserText({ title, body }: { title?: string; body: string }) {
       </div>
       <div className="bg-raised p-4">
         {title ? <h2 className="text-h3 font-bold">{title}</h2> : null}
-        <p className="mt-2 whitespace-pre-wrap text-small">{body}</p>
+        <p className="mt-2 max-w-prose whitespace-pre-wrap text-small">{body}</p>
       </div>
     </div>
   );

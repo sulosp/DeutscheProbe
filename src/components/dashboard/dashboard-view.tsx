@@ -6,7 +6,6 @@ import { ReadinessDonut, SkillRing, WeekBars, WeekSpark } from "@/components/das
 import { Badge, ScorePill, SkillBadge } from "@/components/ui/badge";
 import { BrandPanel, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Chip } from "@/components/ui/chip";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { getTask } from "@/content";
 import { firstName } from "@/lib/format";
@@ -15,13 +14,12 @@ import { minutesToday, sampleMode, skillStat, streakCount, weekMarks } from "@/l
 import { useExamSession } from "@/lib/exam-session";
 import { useFullExamSession } from "@/lib/full-exam-session";
 import { useAppState } from "@/lib/storage";
-import type { ExamId, Level, Track } from "@/lib/types";
+import type { Track } from "@/lib/types";
 
-const LEVELS: Level[] = ["A1", "A2", "B1", "B2"];
 const DAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
 export function DashboardView({ track }: { track: Track }) {
-  const { profile, attempts, setTrack } = useAppState();
+  const { profile, attempts } = useAppState();
   const { session } = useExamSession();
   const { session: fullExam } = useFullExamSession();
   if (!profile) return null;
@@ -74,21 +72,6 @@ export function DashboardView({ track }: { track: Track }) {
             Übung wählen
           </Button>
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-1 text-small text-muted">Prüfung</span>
-        {(["goethe", "telc"] as ExamId[]).map((exam) => (
-          <Chip key={exam} active={profile.exam === exam} onClick={() => setTrack(exam, profile.level)}>
-            {exam === "goethe" ? "Goethe" : "telc"}
-          </Chip>
-        ))}
-        <span className="ml-2 text-small text-muted">Niveau</span>
-        {LEVELS.map((level) => (
-          <Chip key={level} active={profile.level === level} onClick={() => setTrack(profile.exam, level)}>
-            {level}
-          </Chip>
-        ))}
       </div>
 
       {fullExam?.status === "active" ? (
