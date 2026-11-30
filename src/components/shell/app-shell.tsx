@@ -15,7 +15,6 @@ import {
   IconMic,
   IconPen,
   IconSearch,
-  IconUser,
 } from "@/components/icons";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -90,7 +89,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       .filter((item) => track.skills.includes(item.skill))
       .map((item) => ({ href: `/ueben/${item.skill}`, label: SKILL_LABEL[item.skill], icon: item.icon })),
     { href: "/probe", label: "Prüfungen", icon: IconClipboard },
-    { href: "/profil", label: "Profil", icon: IconUser },
   ];
 
   return (
@@ -144,7 +142,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 href="/profil"
                 className="grid h-9 w-9 place-items-center rounded-full bg-brand-soft text-micro font-bold text-brand-text"
-                aria-label="Profil"
+                aria-label="Profil öffnen"
+                onKeyDown={(event) => {
+                  if (event.key !== " ") return;
+                  event.preventDefault();
+                  event.currentTarget.click();
+                }}
               >
                 {initials(profile.name)}
               </Link>
