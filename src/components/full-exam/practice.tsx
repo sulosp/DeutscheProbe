@@ -1,18 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import { HoerenPractice } from "@/components/full-exam/hoeren-practice";
 import { SolvedExample, Stimuli, TeilQuestions } from "@/components/full-exam/items";
 import { SchreibenTeil, SprechenTeil } from "@/components/full-exam/productive";
 import { Badge, SkillBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { audioManifest } from "@/content/exams/manifest-data";
 import { emptySpeaking, type SpeakingDraft } from "@/lib/full-exam-session";
 import type { ExamModule, Teil } from "@/lib/exam-model";
 import { assessSpeakingTask, assessWritingTask, scoreObjectiveTeil } from "@/lib/scoring-rules";
 import type { Feedback } from "@/lib/types";
 
-export function PracticeTeil({ module, teil }: { module: ExamModule; teil: Teil }) {
+export function PracticeTeil({ examId, module, teil }: { examId: string; module: ExamModule; teil: Teil }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [text, setText] = useState("");
   const [speaking, setSpeaking] = useState<SpeakingDraft>(emptySpeaking());
@@ -30,7 +30,7 @@ export function PracticeTeil({ module, teil }: { module: ExamModule; teil: Teil 
         const response = await fetch("/api/feedback", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mockId: "goethe-b1-mock-1", teilId: teil.id, text, notes: "", checklist: [], durationSec: 0 }),
+          body: JSON.stringify({ mockId: examId, teilId: teil.id, text, notes: "", checklist: [], durationSec: 0 }),
         });
         const next = (await response.json()) as Feedback;
         if (next && typeof next.score === "number") setFeedback(next);
@@ -50,7 +50,7 @@ export function PracticeTeil({ module, teil }: { module: ExamModule; teil: Teil 
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            mockId: "goethe-b1-mock-1",
+            mockId: examId,
             teilId: teil.id,
             text: "",
             notes: speaking.notes,
@@ -70,10 +70,7 @@ export function PracticeTeil({ module, teil }: { module: ExamModule; teil: Teil 
     setFeedback(scoreObjectiveTeil(teil, answers));
   }
 
-  const clips = [
-    ...(teil.exampleStimulus?.kind === "audio" ? [teil.exampleStimulus] : []),
-    ...teil.stimuli.filter((stimulus) => stimulus.kind === "audio"),
-  ];
+  const listening = module.skill === "hoeren";
 
   return (
     <div className="space-y-5">
@@ -90,31 +87,25 @@ export function PracticeTeil({ module, teil }: { module: ExamModule; teil: Teil 
         <p className="mt-2 text-small text-muted">Im Training darfst du Texte erneut abspielen. Die Lösung kommt direkt nach dem Abgeben.</p>
       </div>
 
-      {clips.map((stimulus) => {
-        if (stimulus.kind !== "audio") return null;
-        const body = audioManifest.clips[stimulus.audio.id]?.src;
-        const situation = audioManifest.clips[`${stimulus.audio.id}__situation`]?.src;
-        return (
-          <Card key={stimulus.id} className="space-y-2 p-4">
-            <p className="text-small font-semibold">{stimulus.audio.situation || "Hörtext"}</p>
-            <p className="text-micro text-muted">
-              In der Prüfung: {stimulus.audio.plays === 2 ? "zweimal" : "einmal"}
-              {stimulus.audio.readSeconds ? ` · ${stimulus.audio.readSeconds} Sekunden zum Lesen` : ""}
-            </p>
-            {situation ? <audio controls src={situation} preload="none" className="w-full" /> : null}
-            {body ? <audio controls src={body} preload="none" className="w-full" /> : <p className="text-small text-danger">Audiodatei fehlt.</p>}
-          </Card>
-        );
-      })}
-
-      <Stimuli teil={teil} />
-      <SolvedExample teil={teil} />
+      {listening ? (
+        <HoerenPractice
+          teil={teil}
+          answers={answers}
+          onAnswer={feedback ? undefined : (itemId, optionId) => setAnswers((current) => ({ ...current, [itemId]: optionId }))}
+          reveal={Boolean(feedback)}
+        />
+      ) : (
+        <>
+          <Stimuli teil={teil} />
+          <SolvedExample teil={teil} />
+        </>
+      )}
 
       {teil.writing ? <SchreibenTeil teil={teil} text={text} onText={setText} /> : null}
       {teil.speaking ? (
-        <SprechenTeil teil={teil} draft={speaking} topicId={topic} audioScope="uebung" onDraft={setSpeaking} onTopic={setTopic} />
+        <SprechenTeil teil={teil} draft={speaking} topicId={topic} audioScope="uebung" mode="practice" onDraft={setSpeaking} onTopic={setTopic} />
       ) : null}
-      {objective ? (
+      {objective && !listening ? (
         <TeilQuestions
           teil={teil}
           answers={answers}

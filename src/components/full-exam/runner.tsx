@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { HoerenPlayer } from "@/components/full-exam/hoeren-player";
 import { SolvedExample, Stimuli, TeilQuestions } from "@/components/full-exam/items";
 import { SpeakingSheet, SchreibenTeil, SprechenTeil } from "@/components/full-exam/productive";
+import { ExamSkeleton } from "@/components/full-exam/exam-skeleton";
 import { ExamResults } from "@/components/full-exam/results";
 import { SkillBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,19 +13,21 @@ import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Timer } from "@/components/ui/timer";
-import { getMock } from "@/content/exams";
+import { getMock as contentGetMock } from "@/content/exams";
 import { audioManifest } from "@/content/exams/manifest-data";
 import { emptySpeaking, useFullExamSession, type FullExamPhase, type FullExamSession, type HoerenPlayback } from "@/lib/full-exam-session";
 import type { ExamModule, MockExam } from "@/lib/exam-model";
+import { getMock as loadMock, listMocks, teilDefaults } from "@/lib/sets-adapter";
 import { useCountdown } from "@/lib/use-countdown";
 import { useIsClient } from "@/lib/use-is-client";
 import { cn } from "@/lib/cn";
 
-export function FullExamStart({ exam }: { exam: MockExam }) {
+export function FullExamStart({ exam, backHref }: { exam: MockExam; backHref?: string }) {
   const router = useRouter();
   const { session, start } = useFullExamSession();
   const [mode, setMode] = useState<"exam" | "training">("exam");
   const [heard, setHeard] = useState(false);
+  const [replaceOpen, setReplaceOpen] = useState(false);
   const work = exam.modules.reduce((sum, module) => sum + (module.sharedClockWith ? 0 : module.minutes), 0);
   const prep = exam.modules.reduce((sum, module) => sum + (module.prepMinutes ?? 0), 0);
 
@@ -44,8 +47,20 @@ export function FullExamStart({ exam }: { exam: MockExam }) {
     void voice.play().catch(() => setHeard(false));
   }
 
+  function begin() {
+    const phase = exam.formalities ? "formalities" : "module-intro";
+    const endsAt = exam.formalities ? Date.now() + exam.formalities.minutes * 60 * 1000 : null;
+    start(exam.id, mode, phase, endsAt);
+    router.push("/probe/pruefung");
+  }
+
   return (
     <div className="space-y-6">
+      {backHref ? (
+        <Button href={backHref} variant="ghost" size="sm">
+          Anderen Satz wählen
+        </Button>
+      ) : null}
       <div>
         <p className="text-small font-semibold text-brand-text">Probeprüfung · {exam.title}</p>
         <h1 className="mt-2 text-h1 font-semibold tracking-tight">Komplette Prüfung</h1>
@@ -117,14 +132,31 @@ export function FullExamStart({ exam }: { exam: MockExam }) {
       ) : null}
       <Button
         onClick={() => {
-          const phase = exam.formalities ? "formalities" : "module-intro";
-          const endsAt = exam.formalities ? Date.now() + exam.formalities.minutes * 60 * 1000 : null;
-          start(exam.id, mode, phase, endsAt);
-          router.push("/probe/pruefung");
+          if (session?.status === "active" && session.mockId !== exam.id) {
+            setReplaceOpen(true);
+            return;
+          }
+          begin();
         }}
       >
         Prüfung starten
       </Button>
+      <Modal open={replaceOpen} title="Andere Prüfung läuft" onClose={() => setReplaceOpen(false)}>
+        <p>Es läuft schon ein anderer Satz. Wenn du diesen Satz startest, wird die laufende Prüfung in diesem Tab ersetzt.</p>
+        <div className="mt-4 flex gap-2">
+          <Button
+            onClick={() => {
+              setReplaceOpen(false);
+              begin();
+            }}
+          >
+            Diesen Satz starten
+          </Button>
+          <Button variant="secondary" onClick={() => setReplaceOpen(false)}>
+            Abbrechen
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }
@@ -133,15 +165,53 @@ export function FullExamRunner() {
   const router = useRouter();
   const ready = useIsClient();
   const { session, patch, clear } = useFullExamSession();
-  const exam = session ? getMock(session.mockId) : null;
+  const [exam, setExam] = useState<MockExam | null>(null);
+  const [examPending, setExamPending] = useState(true);
   const seconds = useCountdown(session?.endsAt ?? null);
   const fired = useRef("");
   const [confirm, setConfirm] = useState<"cancel" | "finish" | null>(null);
 
+  const mockId = session?.mockId ?? "";
+
   useEffect(() => {
-    if (!ready) return;
+    if (!mockId) {
+      setExam(null);
+      setExamPending(false);
+      return;
+    }
+    const known = contentGetMock(mockId);
+    if (known) {
+      setExam(known);
+      setExamPending(false);
+      return;
+    }
+    const listed = listMocks().find((item) => item.id === mockId);
+    if (!listed) {
+      setExam(null);
+      setExamPending(false);
+      return;
+    }
+    let cancel = false;
+    setExamPending(true);
+    loadMock(listed.n)
+      .then((next) => {
+        if (!cancel) setExam(next);
+      })
+      .catch(() => {
+        if (!cancel) setExam(null);
+      })
+      .finally(() => {
+        if (!cancel) setExamPending(false);
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [mockId]);
+
+  useEffect(() => {
+    if (!ready || examPending) return;
     if (!session || !exam) router.replace("/probe");
-  }, [ready, session, exam, router]);
+  }, [ready, session, exam, examPending, router]);
 
   useEffect(() => {
     if (!session || !exam || session.mode === "training") return;
@@ -156,7 +226,7 @@ export function FullExamRunner() {
     const part = exam.modules[session.moduleIndex];
     if (!part) return;
     if (session.phase === "oral-prep") {
-      const minutes = part.teile[0]?.speaking?.minutes ?? 3;
+      const minutes = part.teile[0]?.speaking?.minutes ?? teilDefaults.timers.speakingMinutes;
       patch((current) => ({ ...current, phase: "run", teilIndex: 0, endsAt: Date.now() + minutes * 60 * 1000 }));
       return;
     }
@@ -171,7 +241,7 @@ export function FullExamRunner() {
     if (session.phase === "run" && part.skill === "sprechen") {
       const nextTeil = session.teilIndex + 1;
       if (nextTeil < part.teile.length) {
-        const minutes = part.teile[nextTeil]?.speaking?.minutes ?? 3;
+        const minutes = part.teile[nextTeil]?.speaking?.minutes ?? teilDefaults.timers.speakingMinutes;
         patch((current) => ({ ...current, teilIndex: nextTeil, endsAt: Date.now() + minutes * 60 * 1000 }));
         return;
       }
@@ -183,14 +253,15 @@ export function FullExamRunner() {
         ...current,
         phase: "transfer",
         hoeren: null,
-        endsAt: Date.now() + (part.transferMinutes ?? 5) * 60 * 1000,
+        endsAt: Date.now() + (part.transferMinutes ?? teilDefaults.timers.transferMinutes) * 60 * 1000,
       }));
       return;
     }
     if (session.phase === "run") closeModule(exam, patch);
   }, [seconds, session, exam, patch]);
 
-  if (!ready || !session || !exam) return <p className="text-muted">Prüfung wird geladen …</p>;
+  if (!ready || examPending) return <ExamSkeleton label="Prüfung wird geladen …" />;
+  if (!session || !exam) return <ExamSkeleton label="Prüfung wird geladen …" />;
 
   const live = session;
   const paper = exam;
@@ -221,7 +292,7 @@ export function FullExamRunner() {
       }));
       return;
     }
-    const minutes = part.skill === "sprechen" ? (part.teile[0]?.speaking?.minutes ?? 3) : part.minutes;
+    const minutes = part.skill === "sprechen" ? (part.teile[0]?.speaking?.minutes ?? teilDefaults.timers.speakingMinutes) : part.minutes;
     patch((current) => ({
       ...current,
       phase: "run",
@@ -238,7 +309,7 @@ export function FullExamRunner() {
         ...current,
         phase: "transfer",
         hoeren: null,
-        endsAt: Date.now() + (part.transferMinutes ?? 5) * 60 * 1000,
+        endsAt: Date.now() + (part.transferMinutes ?? teilDefaults.timers.transferMinutes) * 60 * 1000,
       }));
       setConfirm(null);
       return;
@@ -295,6 +366,7 @@ export function FullExamRunner() {
       {session.phase === "oral-prep" && part ? (
         <PrepScreen
           module={part}
+          seed={session.id}
           notes={session.prepNotes}
           onNotes={(prepNotes) => patch((current) => ({ ...current, prepNotes }))}
           onSkip={begin}
@@ -316,7 +388,7 @@ export function FullExamRunner() {
               ...current,
               phase: "transfer",
               hoeren: null,
-              endsAt: Date.now() + (part.transferMinutes ?? 5) * 60 * 1000,
+              endsAt: Date.now() + (part.transferMinutes ?? teilDefaults.timers.transferMinutes) * 60 * 1000,
             }))
           }
         />
@@ -447,7 +519,19 @@ function BreakScreen({ exam, moduleIndex, onContinue }: { exam: MockExam; module
   );
 }
 
-function PrepScreen({ module, notes, onNotes, onSkip }: { module: ExamModule; notes: string; onNotes: (value: string) => void; onSkip: () => void }) {
+function PrepScreen({
+  module,
+  seed,
+  notes,
+  onNotes,
+  onSkip,
+}: {
+  module: ExamModule;
+  seed: string;
+  notes: string;
+  onNotes: (value: string) => void;
+  onSkip: () => void;
+}) {
   return (
     <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
       <div className="space-y-4">
@@ -456,7 +540,7 @@ function PrepScreen({ module, notes, onNotes, onSkip }: { module: ExamModule; no
           <p className="mt-2 text-muted">Notiere Stichworte. Die Notizen bleiben in diesem Tab. In der Prüfung sind es {module.prepMinutes} Minuten.</p>
         </div>
         {module.teile.map((teil) => (
-          <SpeakingSheet key={teil.id} teil={teil} />
+          <SpeakingSheet key={teil.id} teil={teil} seed={seed} mode="exam" />
         ))}
       </div>
       <div className="space-y-4 lg:sticky lg:top-24 lg:self-start">
@@ -584,6 +668,7 @@ function ModuleRun({
           draft={session.speaking[teil.id] ?? emptySpeaking()}
           topicId={session.answers[`${teil.id}-topic`]}
           audioScope={session.id}
+          mode="exam"
           secondsLeft={secondsLeft}
           onTopic={(topicId) => patch((current) => ({ ...current, answers: { ...current.answers, [`${teil.id}-topic`]: topicId } }))}
           onDraft={(draft) => patch((current) => ({ ...current, speaking: { ...current.speaking, [teil.id]: draft } }))}

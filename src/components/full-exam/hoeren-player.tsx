@@ -9,6 +9,7 @@ import { audioManifest } from "@/content/exams/manifest-data";
 import { buildHoerenTimeline } from "@/lib/hoeren-timeline";
 import type { HoerenPlayback } from "@/lib/full-exam-session";
 import type { ExamModule } from "@/lib/exam-model";
+import { hoerenPresentation, playCountLabel } from "@/lib/sets-adapter";
 import { useCountdown } from "@/lib/use-countdown";
 import { formatClock } from "@/lib/format";
 
@@ -35,6 +36,7 @@ export function HoerenPlayer({
   const advancing = useRef(false);
   const [blocked, setBlocked] = useState(false);
   const [missing, setMissing] = useState(false);
+  const [buffering, setBuffering] = useState(false);
   const [progress, setProgress] = useState(0);
   const [viewTeil, setViewTeil] = useState<number | null>(null);
   const pauseLeft = useCountdown(step?.kind === "pause" ? playback.pauseEndsAt : null);
@@ -56,6 +58,7 @@ export function HoerenPlayer({
     advancing.current = false;
     setBlocked(false);
     setMissing(false);
+    setBuffering(false);
     setProgress(0);
     setViewTeil(null);
   }, [playback.stepIndex]);
@@ -90,16 +93,26 @@ export function HoerenPlayer({
     const onTime = () => {
       if (audio.duration && Number.isFinite(audio.duration)) setProgress(audio.currentTime / audio.duration);
     };
-    const onError = () => setMissing(true);
+    const onError = () => {
+      setBuffering(false);
+      setMissing(true);
+    };
+    const onWaiting = () => setBuffering(true);
+    const onPlaying = () => setBuffering(false);
     audio.addEventListener("ended", onEnded);
     audio.addEventListener("timeupdate", onTime);
     audio.addEventListener("error", onError);
+    audio.addEventListener("waiting", onWaiting);
+    audio.addEventListener("playing", onPlaying);
+    setBuffering(true);
     void audio.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
     return () => {
       audio.pause();
       audio.removeEventListener("ended", onEnded);
       audio.removeEventListener("timeupdate", onTime);
       audio.removeEventListener("error", onError);
+      audio.removeEventListener("waiting", onWaiting);
+      audio.removeEventListener("playing", onPlaying);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playback.stepIndex, step?.kind, step?.src]);
@@ -115,6 +128,8 @@ export function HoerenPlayer({
   if (!step) return <p className="text-muted">Hören ist vorbereitet …</p>;
 
   const teil = module.teile[viewTeil ?? step.teilIndex] ?? module.teile[0];
+  const stepAudio = teil?.stimuli.find((stimulus) => stimulus.id === step.stimulusId);
+  const presentation = teil ? hoerenPresentation(teil, stepAudio && stepAudio.kind === "audio" ? stepAudio.audio : null) : null;
   const highlight = viewTeil === null ? step.highlightItemIds : [];
 
   return (
@@ -122,6 +137,7 @@ export function HoerenPlayer({
       <Card className="p-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="warn">{strict ? "Prüfungsmodus" : "Trainingsmodus"}</Badge>
+          {presentation ? <Badge>{playCountLabel(presentation.playCount)}</Badge> : null}
           <span className="text-small font-semibold">Teil {module.teile[step.teilIndex]?.number ?? 1}</span>
           <span className="text-small text-muted">{step.label}</span>
           {step.playNumber ? <span className="text-small text-muted">{step.playNumber}. Wiedergabe</span> : null}
@@ -135,7 +151,7 @@ export function HoerenPlayer({
           <div className="h-full bg-brand transition-all" style={{ width: step.kind === "pause" ? "100%" : `${Math.round(progress * 100)}%` }} />
         </div>
         <div className="mt-2 flex items-center justify-between text-micro text-muted">
-          <span>{step.kind === "pause" ? step.label : "Wiedergabe"}</span>
+          <span>{step.kind === "pause" ? "Lesen Sie die Aufgaben" : buffering ? "Audio wird geladen…" : "Wiedergabe"}</span>
           {step.kind === "pause" && pauseLeft !== null ? <span className="font-semibold tabular-nums text-foreground">{formatClock(pauseLeft)}</span> : null}
         </div>
         <audio ref={audioRef} preload="auto" className="pointer-events-none absolute h-px w-px opacity-0" />
@@ -144,11 +160,22 @@ export function HoerenPlayer({
             Start Hören
           </Button>
         ) : null}
+        {buffering && step.kind === "audio" && !missing ? <p className="mt-3 text-small text-muted">Audio wird geladen…</p> : null}
         {missing ? (
           <div className="mt-4 space-y-3">
-            <p className="text-small text-danger">Diese Audiodatei fehlt. Der Schritt kann übersprungen werden.</p>
-            <Button variant="secondary" onClick={() => go(playback.stepIndex + 1)}>
-              Weiter
+            <p className="text-small text-danger">Audio konnte nicht geladen werden.</p>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setMissing(false);
+                setBuffering(true);
+                const audio = audioRef.current;
+                if (!audio || !step.src) return;
+                audio.load();
+                void audio.play().catch(() => setMissing(true));
+              }}
+            >
+              Erneut versuchen
             </Button>
           </div>
         ) : null}
@@ -203,7 +230,7 @@ export function HoerenPlayer({
       {teil ? (
         <div className="space-y-3">
           <p className="text-small text-muted">{teil.instruction}</p>
-          <SolvedExample teil={teil} />
+          {presentation?.hasExample ? <SolvedExample teil={teil} /> : null}
           <TeilQuestions teil={teil} answers={answers} onAnswer={onAnswer} highlightIds={highlight} />
         </div>
       ) : null}
