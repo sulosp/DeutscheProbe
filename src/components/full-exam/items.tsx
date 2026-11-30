@@ -53,17 +53,25 @@ export function Stimuli({ teil }: { teil: Teil }) {
 }
 
 export function SolvedExample({ teil }: { teil: Teil }) {
-  const example = teil.example;
-  if (!example) return null;
-  const label = itemOptions(example, teil).find((option) => option.id === String(example.correct))?.label ?? String(example.correct);
+  const examples = [
+    ...(teil.exampleItems ?? []),
+    ...(teil.example && !teil.exampleItems?.some((item) => item.id === teil.example?.id) ? [teil.example] : []),
+  ];
+  if (examples.length === 0) return null;
   return (
     <Card className="border-brand bg-brand-softer p-4">
       <p className="text-micro font-semibold text-brand-text">Beispiel · schon gelöst</p>
-      <p className="mt-1 font-medium">
-        {example.number > 0 ? `${example.number}. ` : ""}
-        {example.prompt}
-      </p>
-      <p className="mt-2 text-small">Lösung: {label}</p>
+      <div className="mt-2 space-y-3">
+        {examples.map((example) => {
+          const label = itemOptions(example, teil).find((option) => option.id === String(example.correct))?.label ?? String(example.correct);
+          return (
+            <div key={example.id}>
+              <p className="font-medium">{example.prompt}</p>
+              <p className="mt-1 text-small">Lösung: {label}</p>
+            </div>
+          );
+        })}
+      </div>
     </Card>
   );
 }
@@ -145,9 +153,20 @@ export function ItemCard({
   return (
     <Card className={cn("p-4", highlight && "ring-2 ring-brand", reveal && (right ? "bg-success-soft" : "bg-danger-soft"))} id={`item-${item.id}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="font-semibold">
-          {item.number}. {item.prompt}
-        </h3>
+        <div>
+          <h3 className="font-semibold">
+            {item.number}. {item.prompt}
+          </h3>
+          {item.glossary?.length ? (
+            <ul className="mt-1 text-micro text-muted">
+              {item.glossary.map((note) => (
+                <li key={note.term}>
+                  {note.term}: {note.note}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
         {reveal ? <Badge tone={right ? "success" : "danger"}>{right ? "Richtig" : "Falsch"}</Badge> : null}
       </div>
       <div className={cn("mt-3 grid gap-2", options.length > 4 ? "grid-cols-2 sm:grid-cols-5" : "sm:grid-cols-2")}>

@@ -12,7 +12,8 @@ import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Timer } from "@/components/ui/timer";
-import { getMock } from "@/content/exams";
+import { loadMock } from "@/content/exams";
+import { assignedTopicId } from "@/lib/oral-script";
 import { audioManifest } from "@/content/exams/manifest-data";
 import { emptySpeaking, useFullExamSession, type FullExamPhase, type FullExamSession, type HoerenPlayback } from "@/lib/full-exam-session";
 import type { ExamModule, MockExam } from "@/lib/exam-model";
@@ -20,7 +21,7 @@ import { useCountdown } from "@/lib/use-countdown";
 import { useIsClient } from "@/lib/use-is-client";
 import { cn } from "@/lib/cn";
 
-export function FullExamStart({ exam }: { exam: MockExam }) {
+export function FullExamStart({ exam, backHref }: { exam: MockExam; backHref?: string }) {
   const router = useRouter();
   const { session, start } = useFullExamSession();
   const [mode, setMode] = useState<"exam" | "training">("exam");
@@ -115,6 +116,11 @@ export function FullExamStart({ exam }: { exam: MockExam }) {
           Letztes Ergebnis ansehen
         </Button>
       ) : null}
+      {backHref ? (
+        <Button href={backHref} variant="secondary">
+          Anderen Satz wählen
+        </Button>
+      ) : null}
       <Button
         onClick={() => {
           const phase = exam.formalities ? "formalities" : "module-intro";
@@ -133,15 +139,34 @@ export function FullExamRunner() {
   const router = useRouter();
   const ready = useIsClient();
   const { session, patch, clear } = useFullExamSession();
-  const exam = session ? getMock(session.mockId) : null;
+  const [exam, setExam] = useState<MockExam | null>(null);
+  const [examState, setExamState] = useState<"loading" | "ready" | "missing">("loading");
   const seconds = useCountdown(session?.endsAt ?? null);
   const fired = useRef("");
   const [confirm, setConfirm] = useState<"cancel" | "finish" | null>(null);
 
   useEffect(() => {
+    if (!session?.mockId) {
+      setExam(null);
+      setExamState("missing");
+      return;
+    }
+    let live = true;
+    setExamState("loading");
+    void loadMock(session.mockId).then((next) => {
+      if (!live) return;
+      setExam(next);
+      setExamState(next ? "ready" : "missing");
+    });
+    return () => {
+      live = false;
+    };
+  }, [session?.mockId]);
+
+  useEffect(() => {
     if (!ready) return;
-    if (!session || !exam) router.replace("/probe");
-  }, [ready, session, exam, router]);
+    if (!session || examState === "missing") router.replace("/probe");
+  }, [ready, session, examState, router]);
 
   useEffect(() => {
     if (!session || !exam || session.mode === "training") return;
@@ -515,7 +540,17 @@ function ModuleRun({
   const grouped = group.length > 1;
   const teilIndex = grouped ? localTeil : session.teilIndex;
   const teil = shown.teile[teilIndex] ?? shown.teile[0];
+  const talkTeil = shown.teile.find((entry) => entry.number === 2 && entry.speaking?.assignment === "assigned");
+  const topicKey = talkTeil ? `${talkTeil.id}-topic` : "";
+  const topicId = topicKey ? session.answers[topicKey] : undefined;
+  useEffect(() => {
+    if (!talkTeil?.speaking?.topics?.length || !topicKey || session.answers[topicKey]) return;
+    const picked = assignedTopicId(`${session.id}:${talkTeil.id}`, talkTeil.speaking.topics);
+    patch((current) => ({ ...current, answers: { ...current.answers, [topicKey]: picked } }));
+  }, [patch, session.answers, session.id, talkTeil, topicKey]);
   if (!teil) return null;
+  const partnerTopic = talkTeil?.speaking?.topics?.find((topic) => topic.id !== topicId);
+  const partnerTalk = teil.number === 3 ? talkTeil?.speaking?.partnerTalk?.[partnerTopic?.id ?? ""] : undefined;
   const objective = shown.skill === "lesen" || shown.skill === "sprachbausteine";
   return (
     <div className="space-y-4">
@@ -582,10 +617,12 @@ function ModuleRun({
         <SprechenTeil
           teil={teil}
           draft={session.speaking[teil.id] ?? emptySpeaking()}
-          topicId={session.answers[`${teil.id}-topic`]}
+          topicId={topicId}
+          partnerTalk={partnerTalk}
+          partnerTopicTitle={partnerTopic?.title}
           audioScope={session.id}
           secondsLeft={secondsLeft}
-          onTopic={(topicId) => patch((current) => ({ ...current, answers: { ...current.answers, [`${teil.id}-topic`]: topicId } }))}
+          onTopic={(nextTopic) => patch((current) => ({ ...current, answers: { ...current.answers, [`${teil.id}-topic`]: nextTopic } }))}
           onDraft={(draft) => patch((current) => ({ ...current, speaking: { ...current.speaking, [teil.id]: draft } }))}
         />
       ) : null}

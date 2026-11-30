@@ -1,5 +1,6 @@
 import { REPEAT_CUE, type AudioScript, type ExamModule, type Stimulus } from "@/lib/exam-model";
 import type { AudioManifest } from "@/lib/audio-manifest";
+import { resolveAudioSrc } from "@/lib/audio-src";
 
 export type TimelineStep = {
   kind: "audio" | "pause";
@@ -14,7 +15,7 @@ export type TimelineStep = {
 };
 
 function clipSrc(manifest: AudioManifest, id: string) {
-  return manifest.clips[id]?.src ?? manifest.cues[id]?.src ?? "";
+  return resolveAudioSrc(manifest, id);
 }
 
 function pushStimulus(

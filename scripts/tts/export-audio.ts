@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mocks } from "../../src/content/exams/index";
+import { loadAllMocks } from "../../src/content/exams/index";
 import { NARRATOR } from "../../src/content/exams/voices";
 import { REPEAT_CUE, clipVoiceError, clipsForScript, scriptsInModule, teilSpeakers, voiceClash, type AudioClip } from "../../src/lib/exam-model";
 
@@ -34,7 +34,9 @@ function linesOf(clip: AudioClip) {
   });
 }
 
-const groups = mocks.map((exam) => {
+async function main() {
+const exams = await loadAllMocks();
+const groups = exams.map((exam) => {
   const clips: AudioClip[] = [];
   const seen = new Set<string>();
   const add = (clip: AudioClip) => {
@@ -79,3 +81,6 @@ mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(payload, null, 2));
 const count = groups.reduce((sum, group) => sum + group.clips.length, 0);
 console.log(`exported ${count} clips in ${groups.length} exams`);
+}
+
+void main();

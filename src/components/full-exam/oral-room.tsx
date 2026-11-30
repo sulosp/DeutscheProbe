@@ -17,16 +17,23 @@ export function OralRoom({
   onDraft,
   secondsLeft,
   audioScope,
+  topicId,
+  partnerTalk,
+  partnerTopicTitle,
 }: {
   teil: Teil;
   draft: SpeakingDraft;
   onDraft: (draft: SpeakingDraft) => void;
   secondsLeft: number | null;
   audioScope: string;
+  topicId?: string;
+  partnerTalk?: string[];
+  partnerTopicTitle?: string;
 }) {
-  const cues = oralScript(teil);
+  const oralContext = { topicId, partnerTalk, partnerTopicTitle };
+  const cues = oralScript(teil, oralContext);
   const engine = scriptedOral(cues);
-  const partner = hasPartner(teil);
+  const partner = hasPartner(teil, oralContext);
   const [phase, setPhase] = useState<Phase>("speak");
   const [speaker, setSpeaker] = useState<"examiner" | "partner" | null>("examiner");
   const [recording, setRecording] = useState(false);
@@ -76,9 +83,9 @@ export function OralRoom({
       reply.current?.();
       recorder.current?.stream.getTracks().forEach((track) => track.stop());
     };
-    // One dialogue per Teil.
+    // Restart when the assigned topic or the partner talk changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teil.id]);
+  }, [teil.id, topicId, partnerTopicTitle, partnerTalk?.join("\n")]);
 
   useEffect(() => {
     if (phase !== "user" || timeSaid.current || secondsLeft === null) return;
@@ -128,7 +135,7 @@ export function OralRoom({
           ? "Sie sprechen. Die anderen hören zu."
           : "Sie sind dran."
         : speaker === "partner"
-          ? `${partnerName(teil)} spricht.`
+          ? `${partnerName(teil, oralContext)} spricht.`
           : "Prüferin spricht.";
 
   return (
@@ -143,7 +150,7 @@ export function OralRoom({
         />
         {partner ? (
           <PersonCard
-            name={partnerName(teil)}
+            name={partnerName(teil, oralContext)}
             role={PARTNER_ROLE}
             tone="partner"
             active={phase === "speak" && speaker === "partner"}

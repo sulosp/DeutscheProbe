@@ -45,8 +45,8 @@ export type AudioScript = {
   situation?: string;
   readCue?: string;
   repeatCue?: string;
-  /** Acoustic setting for the listening text: station, shop, phone, radio, cafe, street, lecture, quiet. */
-  scene?: "station" | "shop" | "phone" | "radio" | "cafe" | "street" | "lecture" | "quiet";
+  /** Acoustic setting for the listening text. */
+  scene?: "station" | "shop" | "phone" | "radio" | "cafe" | "street" | "lecture" | "quiet" | "plane" | "museum";
   speakers: Speaker[];
   lines: ScriptLine[];
 };
@@ -78,6 +78,8 @@ export type Item = {
   points: number;
   explanation: string;
   stimulusId?: string;
+  /** Footnotes for regional words (Austriazismen, Helvetismen). */
+  glossary?: { term: string; note: string }[];
 };
 
 export type WritingTask = {
@@ -94,6 +96,11 @@ export type WritingTask = {
   register: string;
   rubric: RubricCriterion[];
   quote?: string;
+  /** Guestbook entry shown instead of a one-line quote (Schreiben Aufgabe 2). */
+  post?: { author: string; date: string; time: string; text: string };
+  /** When false, bullets stay internal scoring signals and are not shown. */
+  showBullets?: boolean;
+  structureHint?: string;
 };
 
 export type OralCue = {
@@ -116,6 +123,19 @@ export type SpeakingTask = {
   id: string;
   situation: string;
   prompts: string[];
+  /** Title of the planning card in Teil 1. */
+  boxTitle?: string;
+  /**
+   * `A` or `B`: this candidate's fixed topic. `assigned`: the session picks one.
+   * `choose`: the candidate picks.
+   */
+  assignment?: "A" | "B" | "choose" | "assigned";
+  /** Paragraphs the partner speaks when they present that topic. */
+  partnerTalk?: Record<string, string[]>;
+  /** Plain text of the partner's presentation, for Sprechen Teil 3. */
+  partnerPresentation?: string;
+  /** Partner question about the candidate's topic, used in Teil 3. */
+  followupByTopic?: Record<string, string>;
   topics?: { id: string; title: string; prompts: string[] }[];
   partnerLines?: { name: string; text: string }[];
   examinerAudio?: AudioScript;
@@ -151,6 +171,14 @@ export type Teil = {
   alternativeGroup?: string;
   writing?: WritingTask;
   speaking?: SpeakingTask;
+  /** How often the listening text is played. */
+  playCount?: 1 | 2;
+  /** Seconds to read the items before the audio starts. */
+  readingSeconds?: number;
+  /** Whether this Teil shows a solved example. */
+  hasExample?: boolean;
+  /** Teil 4 answer columns. Role is omitted for a column that is not a person. */
+  speakers?: { id: string; name: string; role?: "moderator" | "guest" }[];
 };
 
 export type ExamModule = {
@@ -198,6 +226,12 @@ export type MockExam = {
   title: string;
   isFree: boolean;
   label: "Beispieldaten";
+  /** 1–15 for Goethe B1 model sets. Other tracks leave this unset. */
+  setNumber?: number;
+  /** Opt in to the stricter Goethe-B1 blueprint checks (lengths, examples, balance). */
+  checkBlueprint?: boolean;
+  /** Short card text for the set picker. */
+  topics?: Partial<Record<Skill, string>>;
   modules: ExamModule[];
   breaks: ExamBreak[];
   scoring: ScoringRule;
@@ -259,7 +293,9 @@ export function inferScene(situation?: string): NonNullable<AudioScript["scene"]
   if (/radio|interview|diskussion|nachrichten/.test(text)) return "radio";
   if (/café|cafe|kneipe|straßenbahn|strassenbahn|tram/.test(text)) return "cafe";
   if (/straße|strasse|park|unterhalten|feier/.test(text)) return "street";
-  if (/vortrag|kurs|saal|workshop|begrüßung/.test(text)) return "lecture";
+  if (/flugzeug|bord|landung/.test(text)) return "plane";
+  if (/führung|fuehrung|museum|rundfahrt|schiff|manufaktur|halle/.test(text)) return "museum";
+  if (/vortrag|kurs|saal|workshop|begrüßung|begruessung|infoabend/.test(text)) return "lecture";
   if (/geschäft|geschaeft|kaufhaus|kunden|supermarkt|laden|bad /.test(text)) return "shop";
   if (/gespräch|gespraech/.test(text)) return "cafe";
   return "quiet";

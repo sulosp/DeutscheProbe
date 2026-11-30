@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ScoreRing } from "@/components/ui/score-ring";
 import { TeilQuestions } from "@/components/full-exam/items";
-import { findTeil } from "@/content/exams";
-import { formatClock } from "@/lib/format";
+import { formatClock, uid } from "@/lib/format";
+import { useAppState } from "@/lib/storage";
 import type { FullExamSession } from "@/lib/full-exam-session";
 import type { MockExam } from "@/lib/exam-model";
 import { assessPronunciation, assessSpeakingTask, assessWritingTask, scoreMockExam, weakestTeil } from "@/lib/scoring-rules";
@@ -34,8 +34,11 @@ export function ExamResults({
     feedback,
     secondsByModule,
   });
+  const { profile, addAttempt } = useAppState();
   const weak = weakestTeil(score);
-  const weakTeil = weak ? findTeil(weak.teilId) : null;
+  const weakTeil = weak
+    ? exam.modules.flatMap((module) => module.teile.map((teil) => ({ module, teil }))).find((entry) => entry.teil.id === weak.teilId) ?? null
+    : null;
   const average = score.percent;
 
   useEffect(() => {
@@ -62,6 +65,36 @@ export function ExamResults({
     }
     if (changed) onFeedback(next);
   }, [exam, feedback, onFeedback, session.speaking, session.writing]);
+
+  useEffect(() => {
+    if (!profile) return;
+    const key = `exam-saved:${session.id}`;
+    if (typeof window !== "undefined" && window.sessionStorage.getItem(key)) return;
+    window.sessionStorage.setItem(key, "1");
+    addAttempt({
+      id: uid("pruefung"),
+      trackId: exam.trackId,
+      mode: "exam",
+      createdAt: new Date().toISOString(),
+      result: {
+        taskId: exam.id,
+        mockId: exam.id,
+        skill: "lesen",
+        answers: session.answers,
+        text: "",
+        notes: "",
+        checklist: [],
+        durationSec: 0,
+        feedback: {
+          source: "auto",
+          score: score.percent,
+          maxScore: 100,
+          percent: score.percent,
+          summary: score.headline,
+        },
+      },
+    });
+  }, [addAttempt, exam.id, exam.trackId, profile, score.headline, score.percent, session.answers, session.id]);
 
   useEffect(() => {
     for (const part of exam.modules) {

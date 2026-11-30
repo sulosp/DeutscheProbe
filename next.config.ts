@@ -1,5 +1,15 @@
 import type { NextConfig } from "next";
 
+function audioOrigins() {
+  const raw = process.env.NEXT_PUBLIC_AUDIO_BASE_URL;
+  if (!raw) return [];
+  try {
+    return [new URL(raw).origin];
+  } catch {
+    return [];
+  }
+}
+
 function supabaseConnectSources() {
   const raw = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!raw) return [];
@@ -38,7 +48,7 @@ function contentSecurityPolicy() {
     "img-src 'self' blob: data: https://*.supabase.co https://vercel.com https://*.vercel.com",
     "font-src 'self' data:",
     `connect-src ${connectSrc}`,
-    "media-src 'self' blob: data: https://*.supabase.co",
+    `media-src 'self' blob: data: https://*.supabase.co https://*.public.blob.vercel-storage.com ${audioOrigins().join(" ")}`.trim(),
     "worker-src 'self' blob:",
     "frame-src 'self' https://vercel.live",
     "frame-ancestors 'none'",
