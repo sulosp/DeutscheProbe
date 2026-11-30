@@ -20,7 +20,7 @@ function GoetheProbe() {
   const satz = raw ? Number(raw) : null;
   const [exam, setExam] = useState<MockExam | null>(null);
   const [error, setError] = useState("");
-  const selected = satz && Number.isInteger(satz) && satz >= 1 && satz <= 15 ? satz : null;
+  const selected = satz && Number.isInteger(satz) && listMocks().some((item) => item.n === satz) ? satz : null;
 
   useEffect(() => {
     if (!selected) return;

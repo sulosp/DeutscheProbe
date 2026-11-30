@@ -45,9 +45,9 @@ export function SchreibenTeil({
         ) : task.quote ? (
           <p className="mt-3 border-l-2 border-brand pl-3 text-small text-muted">{task.quote}</p>
         ) : null}
-        {presentation.showBullets && task.bullets.length > 0 ? (
+        {presentation.showBullets && presentation.bullets.length > 0 ? (
           <ul className="mt-3 list-disc space-y-1 pl-5 text-small">
-            {task.bullets.map((bullet) => (
+            {presentation.bullets.map((bullet) => (
               <li key={bullet}>{bullet}</li>
             ))}
           </ul>

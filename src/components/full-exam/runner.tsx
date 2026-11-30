@@ -17,7 +17,7 @@ import { getMock as contentGetMock } from "@/content/exams";
 import { audioManifest } from "@/content/exams/manifest-data";
 import { emptySpeaking, useFullExamSession, type FullExamPhase, type FullExamSession, type HoerenPlayback } from "@/lib/full-exam-session";
 import type { ExamModule, MockExam } from "@/lib/exam-model";
-import { getMock as loadMock, listMocks } from "@/lib/sets-adapter";
+import { getMock as loadMock, listMocks, teilDefaults } from "@/lib/sets-adapter";
 import { useCountdown } from "@/lib/use-countdown";
 import { useIsClient } from "@/lib/use-is-client";
 import { cn } from "@/lib/cn";
@@ -226,7 +226,7 @@ export function FullExamRunner() {
     const part = exam.modules[session.moduleIndex];
     if (!part) return;
     if (session.phase === "oral-prep") {
-      const minutes = part.teile[0]?.speaking?.minutes ?? 3;
+      const minutes = part.teile[0]?.speaking?.minutes ?? teilDefaults.timers.speakingMinutes;
       patch((current) => ({ ...current, phase: "run", teilIndex: 0, endsAt: Date.now() + minutes * 60 * 1000 }));
       return;
     }
@@ -241,7 +241,7 @@ export function FullExamRunner() {
     if (session.phase === "run" && part.skill === "sprechen") {
       const nextTeil = session.teilIndex + 1;
       if (nextTeil < part.teile.length) {
-        const minutes = part.teile[nextTeil]?.speaking?.minutes ?? 3;
+        const minutes = part.teile[nextTeil]?.speaking?.minutes ?? teilDefaults.timers.speakingMinutes;
         patch((current) => ({ ...current, teilIndex: nextTeil, endsAt: Date.now() + minutes * 60 * 1000 }));
         return;
       }
@@ -253,7 +253,7 @@ export function FullExamRunner() {
         ...current,
         phase: "transfer",
         hoeren: null,
-        endsAt: Date.now() + (part.transferMinutes ?? 5) * 60 * 1000,
+        endsAt: Date.now() + (part.transferMinutes ?? teilDefaults.timers.transferMinutes) * 60 * 1000,
       }));
       return;
     }
@@ -292,7 +292,7 @@ export function FullExamRunner() {
       }));
       return;
     }
-    const minutes = part.skill === "sprechen" ? (part.teile[0]?.speaking?.minutes ?? 3) : part.minutes;
+    const minutes = part.skill === "sprechen" ? (part.teile[0]?.speaking?.minutes ?? teilDefaults.timers.speakingMinutes) : part.minutes;
     patch((current) => ({
       ...current,
       phase: "run",
@@ -309,7 +309,7 @@ export function FullExamRunner() {
         ...current,
         phase: "transfer",
         hoeren: null,
-        endsAt: Date.now() + (part.transferMinutes ?? 5) * 60 * 1000,
+        endsAt: Date.now() + (part.transferMinutes ?? teilDefaults.timers.transferMinutes) * 60 * 1000,
       }));
       setConfirm(null);
       return;
@@ -388,7 +388,7 @@ export function FullExamRunner() {
               ...current,
               phase: "transfer",
               hoeren: null,
-              endsAt: Date.now() + (part.transferMinutes ?? 5) * 60 * 1000,
+              endsAt: Date.now() + (part.transferMinutes ?? teilDefaults.timers.transferMinutes) * 60 * 1000,
             }))
           }
         />

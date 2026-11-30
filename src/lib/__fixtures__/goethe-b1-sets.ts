@@ -312,7 +312,8 @@ export const fixtureExtras: Record<
     playCount?: 1 | 2;
     readingSeconds?: number;
     hasExample?: boolean;
-    speakers?: { id: string; name: string }[];
+    speakers?: { id: string; name: string; role?: "moderator" | "guest" }[];
+    bullets?: string[];
     showBullets?: boolean;
     post?: { author: string; date: string; time: string; text: string };
     assignment?: "A" | "B";
@@ -330,9 +331,9 @@ for (const n of [2, 3]) {
     readingSeconds: 60,
     hasExample: true,
     speakers: [
-      { id: "mod", name: "Moderator" },
-      { id: "g1", name: "Frau Adler" },
-      { id: "g2", name: "Herr Bode" },
+      { id: "mod", name: "Moderator", role: "moderator" },
+      { id: "g1", name: "Frau Adler", role: "guest" },
+      { id: "g2", name: "Herr Bode", role: "guest" },
     ],
   };
   fixtureExtras[`${prefix}-schreiben-2`] = {

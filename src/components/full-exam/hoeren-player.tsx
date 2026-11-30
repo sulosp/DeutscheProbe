@@ -9,7 +9,7 @@ import { audioManifest } from "@/content/exams/manifest-data";
 import { buildHoerenTimeline } from "@/lib/hoeren-timeline";
 import type { HoerenPlayback } from "@/lib/full-exam-session";
 import type { ExamModule } from "@/lib/exam-model";
-import { hoerenPresentation } from "@/lib/sets-adapter";
+import { hoerenPresentation, playCountLabel } from "@/lib/sets-adapter";
 import { useCountdown } from "@/lib/use-countdown";
 import { formatClock } from "@/lib/format";
 
@@ -128,7 +128,8 @@ export function HoerenPlayer({
   if (!step) return <p className="text-muted">Hören ist vorbereitet …</p>;
 
   const teil = module.teile[viewTeil ?? step.teilIndex] ?? module.teile[0];
-  const presentation = teil ? hoerenPresentation(teil) : null;
+  const stepAudio = teil?.stimuli.find((stimulus) => stimulus.id === step.stimulusId);
+  const presentation = teil ? hoerenPresentation(teil, stepAudio && stepAudio.kind === "audio" ? stepAudio.audio : null) : null;
   const highlight = viewTeil === null ? step.highlightItemIds : [];
 
   return (
@@ -136,7 +137,7 @@ export function HoerenPlayer({
       <Card className="p-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="warn">{strict ? "Prüfungsmodus" : "Trainingsmodus"}</Badge>
-          {presentation ? <Badge>{presentation.playCount === 2 ? "Sie hören den Text zweimal" : "Sie hören den Text einmal"}</Badge> : null}
+          {presentation ? <Badge>{playCountLabel(presentation.playCount)}</Badge> : null}
           <span className="text-small font-semibold">Teil {module.teile[step.teilIndex]?.number ?? 1}</span>
           <span className="text-small text-muted">{step.label}</span>
           {step.playNumber ? <span className="text-small text-muted">{step.playNumber}. Wiedergabe</span> : null}

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { answerMatches, itemOptions, type Item, type Teil } from "@/lib/exam-model";
-import { hoerenPresentation, isWhoSays } from "@/lib/sets-adapter";
+import { hoerenPresentation, isWhoSays, speakerColumnLabel } from "@/lib/sets-adapter";
 import { cn } from "@/lib/cn";
 
 export function Stimuli({ teil }: { teil: Teil }) {
@@ -198,7 +198,7 @@ export function WhoSaysGrid({
             <th className="px-2 py-1 font-semibold">Aussage</th>
             {speakers.map((speaker) => (
               <th key={speaker.id} className="px-2 py-1 text-center font-semibold">
-                {speaker.name}
+                {speakerColumnLabel(speaker)}
               </th>
             ))}
           </tr>
@@ -221,7 +221,7 @@ export function WhoSaysGrid({
                         type="button"
                         disabled={locked || reveal || !onAnswer}
                         aria-pressed={selected}
-                        aria-label={`${item.number}: ${speaker.name}`}
+                        aria-label={`${item.number}: ${speakerColumnLabel(speaker)}`}
                         onClick={() => onAnswer?.(item.id, speaker.id)}
                         className={cn(
                           "grid h-9 w-9 place-items-center rounded-full border border-border",
@@ -304,7 +304,7 @@ export function TeilQuestions({
   if (isWhoSays(teil)) {
     return <WhoSaysGrid teil={teil} answers={answers} onAnswer={onAnswer} locked={locked} reveal={reveal} />;
   }
-  if (teil.number === 1 && teil.stimuli.some((stimulus) => stimulus.kind === "audio" && stimulus.itemIds.length > 1)) {
+  if (teil.stimuli.some((stimulus) => stimulus.kind === "audio" && stimulus.itemIds.length > 1)) {
     return <HoerenPairs teil={teil} answers={answers} onAnswer={onAnswer} locked={locked} reveal={reveal} highlightIds={highlightIds} />;
   }
   return (

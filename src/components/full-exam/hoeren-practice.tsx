@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { audioManifest } from "@/content/exams/manifest-data";
 import type { Teil } from "@/lib/exam-model";
 import { formatClock } from "@/lib/format";
-import { hoerenPresentation } from "@/lib/sets-adapter";
+import { hoerenPresentation, playCountLabel } from "@/lib/sets-adapter";
 
 export function HoerenPractice({
   teil,
@@ -20,17 +20,19 @@ export function HoerenPractice({
   onAnswer?: (itemId: string, optionId: string) => void;
   reveal?: boolean;
 }) {
-  const presentation = hoerenPresentation(teil);
   const clips = teil.stimuli.filter((stimulus) => stimulus.kind === "audio");
+  const firstAudio = clips[0]?.kind === "audio" ? clips[0].audio : null;
   const [clipIndex, setClipIndex] = useState(0);
-  const [left, setLeft] = useState(presentation.readingSeconds);
+  const [left, setLeft] = useState(() => Math.round(hoerenPresentation(teil, firstAudio).readingSeconds));
   const [phase, setPhase] = useState<"read" | "buffer" | "play" | "error" | "done">("read");
   const [paused, setPaused] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playNumber = useRef(1);
   const current = clips[clipIndex];
-  const src = current && current.kind === "audio" ? audioManifest.clips[current.audio.id]?.src : undefined;
+  const clipAudio = current && current.kind === "audio" ? current.audio : null;
+  const presentation = hoerenPresentation(teil, clipAudio);
+  const src = clipAudio ? audioManifest.clips[clipAudio.id]?.src : undefined;
 
   useEffect(() => {
     if (phase !== "read") return;
@@ -60,7 +62,7 @@ export function HoerenPractice({
       }
       if (clipIndex + 1 < clips.length) {
         setClipIndex((index) => index + 1);
-        setLeft(presentation.readingSeconds);
+        setLeft(Math.round(presentation.readingSeconds));
         setPhase("read");
         return;
       }
@@ -81,7 +83,7 @@ export function HoerenPractice({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge>{presentation.playCount === 2 ? "Sie hören den Text zweimal" : "Sie hören den Text einmal"}</Badge>
+        <Badge>{playCountLabel(presentation.playCount)}</Badge>
         <Badge tone="warn">Training</Badge>
         {clips.length > 1 ? (
           <span className="text-small text-muted">
