@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
-import { findTeil } from "@/content/exams";
+import { loadPrivateTeilById } from "@/lib/private-content";
+import { serverFindTeil } from "@/lib/server-builtin";
 import { clipDescription, privatePage } from "@/lib/seo";
 
 type Props = { params: Promise<{ skill: string; teilId: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { skill, teilId } = await params;
-  const found = findTeil(teilId);
+  const remote = await loadPrivateTeilById(teilId);
+  const found = remote ?? (await serverFindTeil(teilId));
   const matches = found && found.module.skill === skill;
   const exam = found?.exam.provider === "telc" ? "telc" : "Goethe";
   const title = matches ? `${exam} ${found.exam.level} · Teil ${found.teil.number}: ${found.teil.title}` : "Übungsteil";

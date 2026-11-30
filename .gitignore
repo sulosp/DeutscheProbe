@@ -3,6 +3,11 @@ node_modules
 out
 dist
 .vercel
+private-content/
+*.pdf
+*.traineddata
+.env*
+!.env.example
 .env
 .env.local
 .env*.local

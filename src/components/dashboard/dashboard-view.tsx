@@ -8,7 +8,10 @@ import { BrandPanel, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { ProgressBar } from "@/components/ui/progress-bar";
+import { usePrivateCatalog } from "@/components/private-exams";
 import { getTask } from "@/content";
+import { showBuiltinSets } from "@/lib/builtin-sets";
+import { EMPTY_EXAMS_MESSAGE } from "@/lib/exam-catalog";
 import { firstName } from "@/lib/format";
 import { SKILL_LABEL, SKILL_ORDER } from "@/lib/skills";
 import { minutesToday, sampleMode, skillStat, streakCount, weekMarks } from "@/lib/stats";
@@ -24,8 +27,11 @@ export function DashboardView({ track }: { track: Track }) {
   const { profile, attempts, setTrack } = useAppState();
   const { session } = useExamSession();
   const { session: fullExam } = useFullExamSession();
+  const catalog = usePrivateCatalog();
   if (!profile) return null;
 
+  const builtin = showBuiltinSets();
+  const privateExams = catalog.ready ? catalog.examsFor(track.id) : [];
   const sample = sampleMode(attempts, track.id);
   const skills = SKILL_ORDER.filter((skill) => track.skills.includes(skill));
   const recommended = getTask(track.recommendedTaskId);
@@ -33,7 +39,9 @@ export function DashboardView({ track }: { track: Track }) {
   const owned = attemptsForTrack(attempts, track.id, sample);
   const minutes = Math.min(30, minutesToday(owned, sample, track.sampleMinutesToday));
   const streak = streakCount(owned, sample, track.sampleStreak);
-  const results = sample
+  const results = sample && !builtin
+    ? []
+    : sample
     ? track.sampleResults
     : attempts
         .filter((attempt) => attempt.trackId === track.id)
@@ -220,6 +228,22 @@ export function DashboardView({ track }: { track: Track }) {
               </div>
             ))}
           </div>
+          {upcoming.length === 0 && privateExams.length === 0 ? <p className="mt-4 text-small text-muted">{EMPTY_EXAMS_MESSAGE}</p> : null}
+          {upcoming.length === 0 && privateExams.length > 0 ? (
+            <ul className="mt-4 space-y-3">
+              {privateExams.map((exam) => (
+                <li key={exam.id} className="flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold">{exam.title}</div>
+                    <div className="text-micro text-muted">Importierter Satz</div>
+                  </div>
+                  <Button href="/probe" variant="secondary" size="sm">
+                    Start
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <ul className="mt-4 space-y-3">
             {upcoming.map((task) => (
               <li key={task.id} className="flex items-center gap-3">
@@ -266,17 +290,18 @@ export function DashboardView({ track }: { track: Track }) {
                 ) : null}
                 {results.map((result) => {
                   const task = getTask(result.taskId);
-                  if (!task) return null;
                   return (
                     <tr key={`${result.when}-${result.taskId}`} className="border-b border-border last:border-0">
                       <td className="py-3 text-muted">{result.when}</td>
+                      <td className="py-3">{task ? <SkillBadge skill={task.skill} /> : null}</td>
                       <td className="py-3">
-                        <SkillBadge skill={task.skill} />
-                      </td>
-                      <td className="py-3">
-                        <Link href={`/ueben/${task.skill}/${task.id}`} className="font-semibold hover:text-brand-text">
-                          {task.title}
-                        </Link>
+                        {task ? (
+                          <Link href={`/ueben/${task.skill}/${task.id}`} className="font-semibold hover:text-brand-text">
+                            {task.title}
+                          </Link>
+                        ) : (
+                          <span className="font-semibold">Eigene Übung</span>
+                        )}
                       </td>
                       <td className="py-3 text-right">
                         <ScorePill score={result.score} />

@@ -5,7 +5,7 @@ import { SolvedExample, TeilQuestions } from "@/components/full-exam/items";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { audioManifest } from "@/content/exams/manifest-data";
+import { usePlaybackManifest } from "@/components/private-exams";
 import { buildHoerenTimeline } from "@/lib/hoeren-timeline";
 import type { HoerenPlayback } from "@/lib/full-exam-session";
 import type { ExamModule } from "@/lib/exam-model";
@@ -29,7 +29,8 @@ export function HoerenPlayer({
   onPlayback: (next: HoerenPlayback) => void;
   onDone: () => void;
 }) {
-  const timeline = useMemo(() => buildHoerenTimeline(module, audioManifest), [module]);
+  const manifest = usePlaybackManifest();
+  const timeline = useMemo(() => buildHoerenTimeline(module, manifest), [module, manifest]);
   const step = timeline[playback.stepIndex];
   const audioRef = useRef<HTMLAudioElement>(null);
   const advancing = useRef(false);

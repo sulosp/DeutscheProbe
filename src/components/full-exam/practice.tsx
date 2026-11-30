@@ -6,7 +6,7 @@ import { SchreibenTeil, SprechenTeil } from "@/components/full-exam/productive";
 import { Badge, SkillBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { audioManifest } from "@/content/exams/manifest-data";
+import { usePlaybackManifest } from "@/components/private-exams";
 import { emptySpeaking, type SpeakingDraft } from "@/lib/full-exam-session";
 import type { ExamModule, Teil } from "@/lib/exam-model";
 import { assessSpeakingTask, assessWritingTask, scoreObjectiveTeil } from "@/lib/scoring-rules";
@@ -20,6 +20,7 @@ export function PracticeTeil({ module, teil }: { module: ExamModule; teil: Teil 
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [pending, setPending] = useState(false);
   const objective = !teil.writing && !teil.speaking;
+  const playback = usePlaybackManifest();
 
   async function submit() {
     if (teil.writing) {
@@ -92,8 +93,8 @@ export function PracticeTeil({ module, teil }: { module: ExamModule; teil: Teil 
 
       {clips.map((stimulus) => {
         if (stimulus.kind !== "audio") return null;
-        const body = audioManifest.clips[stimulus.audio.id]?.src;
-        const situation = audioManifest.clips[`${stimulus.audio.id}__situation`]?.src;
+        const body = playback.clips[stimulus.audio.id]?.src;
+        const situation = playback.clips[`${stimulus.audio.id}__situation`]?.src;
         return (
           <Card key={stimulus.id} className="space-y-2 p-4">
             <p className="text-small font-semibold">{stimulus.audio.situation || "Hörtext"}</p>

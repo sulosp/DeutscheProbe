@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mocks } from "../../src/content/exams/index";
+import { mocks } from "../../src/content/exams/builtin";
 import { NARRATOR } from "../../src/content/exams/voices";
 import { REPEAT_CUE, clipVoiceError, clipsForScript, scriptsInModule, teilSpeakers, voiceClash, type AudioClip } from "../../src/lib/exam-model";
 

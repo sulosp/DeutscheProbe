@@ -12,8 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Timer } from "@/components/ui/timer";
-import { getMock } from "@/content/exams";
-import { audioManifest } from "@/content/exams/manifest-data";
+import { usePlaybackManifest, usePrivateCatalog } from "@/components/private-exams";
 import { emptySpeaking, useFullExamSession, type FullExamPhase, type FullExamSession, type HoerenPlayback } from "@/lib/full-exam-session";
 import type { ExamModule, MockExam } from "@/lib/exam-model";
 import { useCountdown } from "@/lib/use-countdown";
@@ -22,6 +21,7 @@ import { cn } from "@/lib/cn";
 
 export function FullExamStart({ exam }: { exam: MockExam }) {
   const router = useRouter();
+  const playback = usePlaybackManifest();
   const { session, start } = useFullExamSession();
   const [mode, setMode] = useState<"exam" | "training">("exam");
   const [heard, setHeard] = useState(false);
@@ -29,8 +29,8 @@ export function FullExamStart({ exam }: { exam: MockExam }) {
   const prep = exam.modules.reduce((sum, module) => sum + (module.prepMinutes ?? 0), 0);
 
   function checkHeadphones() {
-    const voiceSrc = audioManifest.cues.headphone?.src;
-    const gongSrc = audioManifest.cues.gong?.src;
+    const voiceSrc = playback.cues.headphone?.src;
+    const gongSrc = playback.cues.gong?.src;
     if (!voiceSrc) return;
     const voice = new Audio(voiceSrc);
     voice.onended = () => {
@@ -133,15 +133,16 @@ export function FullExamRunner() {
   const router = useRouter();
   const ready = useIsClient();
   const { session, patch, clear } = useFullExamSession();
-  const exam = session ? getMock(session.mockId) : null;
+  const catalog = usePrivateCatalog();
+  const exam = session ? catalog.examById(session.mockId) : null;
   const seconds = useCountdown(session?.endsAt ?? null);
   const fired = useRef("");
   const [confirm, setConfirm] = useState<"cancel" | "finish" | null>(null);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !catalog.ready) return;
     if (!session || !exam) router.replace("/probe");
-  }, [ready, session, exam, router]);
+  }, [ready, catalog.ready, session, exam, router]);
 
   useEffect(() => {
     if (!session || !exam || session.mode === "training") return;

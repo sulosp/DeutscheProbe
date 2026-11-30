@@ -7,8 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
     "audio": "npx tsx scripts/tts/export-audio.ts && python3 scripts/tts/build-audio.py",
-    "test:scoring": "npx tsx scripts/scoring-check.ts"
+    "test:scoring": "npx tsx scripts/scoring-check.ts",
+    "test:gate": "npx tsx --test src/lib/site-gate.test.ts src/lib/exam-catalog.test.ts",
+    "seed:private": "npx tsx scripts/seed-private-content.ts",
+    "extract:pdf": "npx tsx scripts/extract-pdf-text.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
@@ -16,17 +20,22 @@
     "next": "^15.5.6",
     "next-themes": "^0.4.6",
     "react": "^19.1.1",
-    "react-dom": "^19.1.1"
+    "react-dom": "^19.1.1",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",
+    "@napi-rs/canvas": "^1.2.1",
     "@tailwindcss/postcss": "^4.1.16",
     "@types/node": "^22.19.0",
     "@types/react": "^19.1.1",
     "@types/react-dom": "^19.1.1",
     "eslint": "^9.39.0",
     "eslint-config-next": "^15.5.6",
+    "pdfjs-dist": "^6.5.438",
     "tailwindcss": "^4.1.16",
+    "tesseract.js": "^7.0.0",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3"
   }
 }
