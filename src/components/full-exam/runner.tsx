@@ -283,9 +283,9 @@ export function FullExamRunner() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       {session.phase !== "results" && part ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <SkillBadge skill={part.skill} />
             <span className="text-small text-muted">
@@ -338,6 +338,7 @@ export function FullExamRunner() {
       {session.phase === "transfer" && part ? (
         <Transfer module={part} session={session} onAnswer={(itemId, optionId) => patch((current) => ({ ...current, answers: { ...current.answers, [itemId]: optionId } }))} />
       ) : null}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {session.phase === "run" && part?.skill === "hoeren" && session.hoeren ? (
         <HoerenPlayer
           module={part}
@@ -360,6 +361,7 @@ export function FullExamRunner() {
       {session.phase === "run" && part && part.skill !== "hoeren" ? (
         <ModuleRun exam={paper} module={part} session={session} patch={patch} secondsLeft={seconds} onFinish={() => setConfirm("finish")} />
       ) : null}
+      </div>
 
       <Modal open={confirm !== null} title={confirm === "cancel" ? "Prüfung abbrechen?" : "Modul beenden?"} onClose={() => setConfirm(null)}>
         <p>
@@ -588,7 +590,7 @@ function ModuleRun({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       {grouped ? (
         <div className="flex gap-2 overflow-x-auto">
           {group.filter((entry) => !lockedIds.has(entry.id)).map((entry) => (

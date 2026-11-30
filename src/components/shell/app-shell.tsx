@@ -82,6 +82,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const track = findTrack(profile.exam, profile.level);
+  const wideExam = pathname === "/probe/pruefung" || /^\/ueben\/[^/]+\/teil\//.test(pathname);
   const streak = streakCount(attempts, attempts.length === 0, track.sampleStreak);
   const links = [
     { href: "/uebersicht", label: "Übersicht", icon: IconGrid },
@@ -92,7 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   ];
 
   return (
-    <div className="min-h-screen lg:pl-64">
+    <div className={wideExam ? "flex h-dvh flex-col lg:pl-64" : "min-h-screen lg:pl-64"}>
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-border bg-raised lg:flex">
         <div className="flex h-16 items-center px-5">
           <Logo href="/uebersicht" />
@@ -127,8 +128,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       ) : null}
 
-      <div className="min-h-screen">
-        <header className="sticky top-0 z-30 border-b border-border bg-raised/90 backdrop-blur-md">
+      <div className={wideExam ? "flex min-h-0 flex-1 flex-col" : "min-h-screen"}>
+        <header className="sticky top-0 z-30 shrink-0 border-b border-border bg-raised/90 backdrop-blur-md">
           <div className="flex h-16 items-center gap-2 px-3 md:gap-3 md:px-6">
             <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full lg:hidden" aria-label="Menü" onClick={() => setOpen(true)}>
               <IconMenu />
@@ -154,7 +155,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl px-3 py-5 md:px-6 md:py-8">{children}</main>
+        <main className={wideExam ? "flex min-h-0 w-full flex-1 flex-col overflow-hidden px-4 py-3 lg:px-6" : "mx-auto w-full max-w-6xl px-3 py-5 md:px-6 md:py-8"}>{children}</main>
       </div>
     </div>
   );
