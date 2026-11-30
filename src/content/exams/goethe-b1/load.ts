@@ -13,6 +13,10 @@ const loaders: Record<number, () => Promise<{ goetheB1Set: GoetheB1Set }>> = {
   6: () => import("./sets/s06"),
   7: () => import("./sets/s07"),
   8: () => import("./sets/s08"),
+  9: () => import("./sets/s09"),
+  10: () => import("./sets/s10"),
+  11: () => import("./sets/s11"),
+  12: () => import("./sets/s12"),
   13: () => import("./sets/s13"),
   14: () => import("./sets/s14"),
   15: () => import("./sets/s15"),
@@ -53,6 +57,6 @@ export function loadGoetheB1Mock(setNumber: number): Promise<MockExam | null> {
 }
 
 export async function loadAllGoetheB1Mocks() {
-  const exams = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 13, 14, 15].map((setNumber) => loadGoetheB1Mock(setNumber)));
+  const exams = await Promise.all(Array.from({ length: 15 }, (_, index) => loadGoetheB1Mock(index + 1)));
   return exams.filter((exam): exam is MockExam => exam !== null);
 }
