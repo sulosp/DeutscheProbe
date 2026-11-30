@@ -43,6 +43,48 @@ Supabase: E-Mail unter Authentication aktivieren, `.../auth/callback` als Redire
 
 Ohne `GEMINI_API_KEY` antwortet `/api/feedback` mit der Demo-Einschätzung.
 
+## Privater Zugang & Inhalte
+
+Die ganze Seite liegt hinter einem Passwort. Das gilt auf jedem Host, auch auf Vorschau-URLs. Ohne `SITE_PASSWORD` bleibt der Zugang geschlossen und jede Anmeldung wird abgelehnt.
+
+| Variable | Zweck |
+| --- | --- |
+| `SITE_PASSWORD` | Passwort für `/zugang` |
+| `SITE_GATE_SECRET` | HMAC für das Zugangscookie. Fehlt sie, wird ein Schlüssel aus `SITE_PASSWORD` abgeleitet |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase-Projekt, Free Tier |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Dienstschlüssel nur auf dem Server: Kontolöschung und private Sätze |
+| `NEXT_PUBLIC_SHOW_BUILTIN_SETS` | Genau `true` zeigt die mitgelieferten Modellsätze und den alten Aufgabenkatalog. Standard ist aus |
+
+In Vercel (Hobby) dieselben Variablen eintragen. Nichts davon kostet extra: Vercel Hobby, Supabase Free Tier, privater Storage-Bucket, signierte Audio-URLs.
+
+Abmelden: `GET` oder `POST` `/api/zugang/logout` löscht das Cookie und leitet nach `/zugang`. Es gibt dafür keinen Menüpunkt.
+
+Migration einmal ausführen, im SQL-Editor oder mit der Supabase-CLI:
+
+```bash
+# Datei: supabase/migrations/20261130190000_private_exam_content.sql
+```
+
+Die Tabellen `exam_sets`, `exam_parts` und `exam_assets` haben RLS ohne Policies für `anon` und `authenticated`. Nur der Service-Role-Schlüssel liest sie. Der Bucket `exam-audio` ist privat.
+
+Prüfungen in der App kommen aus diesen Tabellen. Ist nichts importiert, zeigen Probeprüfung und die vier Fertigkeiten einen leeren Hinweis. Ein direkter Link auf einen fehlenden Teil zeigt denselben Hinweis, nicht die mitgelieferten Sätze.
+
+Lokal importieren, aus JSON-Dateien in `private-content/` (der Ordner steht in `.gitignore`):
+
+```bash
+npm run seed:private
+# oder: npx tsx scripts/seed-private-content.ts ./private-content
+```
+
+Das Format steht in `docs/private-content.md`. Ein PDF nur lokal auslesen, ohne Text ins Repository zu legen:
+
+```bash
+npm run extract:pdf -- ./scan.pdf 1-3
+```
+
+Der Text landet in `private-content/raw/` zum Gegenlesen.
+
 ## Strecken
 
 Acht Übersichten: Goethe und telc, jeweils A1, A2, B1, B2. Prüfung und Niveau lassen sich auf der Übersicht wechseln.

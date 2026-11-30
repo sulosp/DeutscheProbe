@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ScoreRing } from "@/components/ui/score-ring";
 import { TeilQuestions } from "@/components/full-exam/items";
-import { findTeil } from "@/content/exams";
 import { formatClock } from "@/lib/format";
 import type { FullExamSession } from "@/lib/full-exam-session";
 import type { MockExam } from "@/lib/exam-model";
@@ -35,7 +34,10 @@ export function ExamResults({
     secondsByModule,
   });
   const weak = weakestTeil(score);
-  const weakTeil = weak ? findTeil(weak.teilId) : null;
+  const weakFound = weak
+    ? exam.modules.flatMap((module) => module.teile.map((teil) => ({ module, teil }))).find((entry) => entry.teil.id === weak.teilId) ?? null
+    : null;
+  const weakTeil = weakFound;
   const average = score.percent;
 
   useEffect(() => {

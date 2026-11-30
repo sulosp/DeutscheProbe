@@ -1,17 +1,20 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { EmptyExams } from "@/components/empty-exams";
+import { usePrivateCatalog } from "@/components/private-exams";
 import { SkillBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { findTrack, tasksFor } from "@/content";
-import { getMockForTrack } from "@/content/exams";
 import { SKILL_HINT, SKILL_LABEL, isSkill } from "@/lib/skills";
 import { useAppState } from "@/lib/storage";
+import type { Skill } from "@/lib/types";
 
 export default function SkillPage() {
   const params = useParams<{ skill: string }>();
   const { profile } = useAppState();
+  const catalog = usePrivateCatalog();
   if (!profile) return null;
   const skill = params.skill;
   if (!isSkill(skill)) {
@@ -29,9 +32,20 @@ export default function SkillPage() {
       </Card>
     );
   }
+  if (!catalog.ready) return <p className="text-muted">Prüfungen werden geladen …</p>;
+  const teile = catalog.partsFor(track.id, skill as Skill);
   const list = tasksFor(profile.exam, profile.level, skill);
-  const mock = getMockForTrack(track.id);
-  const teile = mock?.modules.find((module) => module.skill === skill)?.teile ?? [];
+  if (teile.length === 0 && list.length === 0) {
+    return (
+      <div className="space-y-4">
+        <div>
+          <SkillBadge skill={skill} />
+          <h1 className="mt-3 text-h1 font-extrabold">{SKILL_LABEL[skill]}</h1>
+        </div>
+        <EmptyExams />
+      </div>
+    );
+  }
   return (
     <div className="space-y-5">
       <div>
@@ -39,10 +53,10 @@ export default function SkillPage() {
         <h1 className="mt-3 text-h1 font-extrabold">{SKILL_LABEL[skill]}</h1>
         <p className="mt-2 max-w-2xl text-muted">{SKILL_HINT[skill]}</p>
       </div>
-      {teile.map((teil) => (
+      {teile.map(({ exam, teil }) => (
         <Card key={teil.id} className="p-5">
           <p className="text-micro font-semibold text-muted">
-            Beispieldaten · {mock?.title} · Teil {teil.number}
+            {exam.title} · Teil {teil.number}
           </p>
           <h2 className="mt-2 text-h3 font-semibold">{teil.title}</h2>
           <p className="mt-2 text-small text-muted">{teil.instruction}</p>

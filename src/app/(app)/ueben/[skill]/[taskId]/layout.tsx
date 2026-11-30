@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getTask } from "@/content";
+import { serverGetTask } from "@/lib/server-builtin";
 import { clipDescription, privatePage } from "@/lib/seo";
 import { SKILL_LABEL, isSkill } from "@/lib/skills";
 
@@ -7,7 +7,7 @@ type Props = { params: Promise<{ skill: string; taskId: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { skill, taskId } = await params;
-  const task = getTask(taskId);
+  const task = await serverGetTask(taskId);
   const matches = task && task.skill === skill;
   const exam = task?.exam === "telc" ? "telc" : "Goethe";
   const skillLabel = isSkill(skill) ? SKILL_LABEL[skill] : "Übung";

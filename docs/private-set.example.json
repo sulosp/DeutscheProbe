@@ -1,0 +1,65 @@
+{
+  "n": 1,
+  "trackId": "goethe-b1",
+  "title": "Beispielsatz 1",
+  "exam": {
+    "id": "beispiel-satz-1",
+    "trackId": "goethe-b1",
+    "provider": "goethe",
+    "level": "B1",
+    "title": "Beispielsatz 1",
+    "isFree": false,
+    "label": "Beispieldaten",
+    "modules": [
+      {
+        "id": "lesen",
+        "skill": "lesen",
+        "title": "Lesen",
+        "minutes": 10,
+        "intro": { "text": "Beispieltext 1" },
+        "teile": []
+      }
+    ],
+    "breaks": [],
+    "scoring": {
+      "kind": "goethe-modular",
+      "perModuleMax": 100,
+      "pass": 60,
+      "convert": { "lesen": "x100/30", "hoeren": "x100/30" }
+    }
+  },
+  "parts": [
+    {
+      "skill": "lesen",
+      "teil": 1,
+      "payload": {
+        "id": "beispiel-lesen-1",
+        "number": 1,
+        "title": "Beispieltext 1",
+        "instruction": "Lies den Beispieltext.",
+        "stimuli": [
+          {
+            "kind": "text",
+            "id": "beispiel-text-1",
+            "title": "Beispieltext 1",
+            "body": "Beispieltext 1.",
+            "genre": "email"
+          }
+        ],
+        "items": [
+          {
+            "id": "beispiel-item-1",
+            "number": 1,
+            "type": "rf",
+            "prompt": "Beispiel?",
+            "correct": "richtig",
+            "points": 1,
+            "explanation": "Beispiel."
+          }
+        ],
+        "maxRaw": 1
+      }
+    }
+  ],
+  "audio": []
+}

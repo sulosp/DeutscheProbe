@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { TaskPlayer } from "@/components/practice/task-player";
 import { Button } from "@/components/ui/button";
-import { getTask } from "@/content";
+import { builtinTasksReady, getTask } from "@/content";
 import { emptyDraft } from "@/lib/exam-session";
 import { trackId } from "@/lib/format";
 import { useAppState } from "@/lib/storage";
@@ -18,6 +18,7 @@ export default function TaskPage() {
   const [draft, setDraft] = useState<Draft>(emptyDraft());
 
   if (!profile) return null;
+  if (!builtinTasksReady()) return <p className="text-muted">Prüfungen werden geladen …</p>;
   if (!task || task.skill !== params.skill) {
     return (
       <div>

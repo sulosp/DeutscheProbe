@@ -4,7 +4,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef } from "react";
 import { FeedbackView } from "@/components/practice/feedback-view";
 import { Button } from "@/components/ui/button";
-import { getTask } from "@/content";
+import { builtinTasksReady, getTask } from "@/content";
 import { useAppState } from "@/lib/storage";
 import type { Feedback } from "@/lib/types";
 
@@ -43,6 +43,7 @@ function FeedbackBody() {
       .catch(() => undefined);
   }, [attempt, task, replaceFeedback]);
 
+  if (!builtinTasksReady()) return <p className="text-muted">Prüfungen werden geladen …</p>;
   if (!task || task.skill !== params.skill) {
     return <p className="text-muted">Diese Aufgabe gibt es nicht.</p>;
   }

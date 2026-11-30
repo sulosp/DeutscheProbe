@@ -1,5 +1,5 @@
-import { getTask } from "@/content";
-import { findTeil } from "@/content/exams";
+import { loadPrivateTeilById } from "@/lib/private-content";
+import { serverFindTeil, serverGetTask } from "@/lib/server-builtin";
 import { assessSpeaking, assessWriting } from "@/lib/scoring";
 import { assessSpeakingTask, assessWritingTask } from "@/lib/scoring-rules";
 import type { Feedback } from "@/lib/types";
@@ -22,9 +22,10 @@ export async function POST(request: Request) {
   const checklist = Array.isArray(body.checklist) ? body.checklist.map(String).slice(0, 12) : [];
   const durationSec = Number.isFinite(body.durationSec) ? Math.max(0, Math.round(body.durationSec ?? 0)) : 0;
 
-  const located = body.teilId ? findTeil(body.teilId) : null;
+  const builtinTeil = body.teilId ? await serverFindTeil(body.teilId) : null;
+  const located = builtinTeil ?? (body.teilId ? await loadPrivateTeilById(body.teilId) : null);
   const examTeil = located && (!body.mockId || located.exam.id === body.mockId) ? located : null;
-  const task = !examTeil && body.taskId ? getTask(body.taskId) : null;
+  const task = !examTeil && body.taskId ? await serverGetTask(body.taskId) : null;
   if (examTeil && !examTeil.teil.writing && !examTeil.teil.speaking) {
     return NextResponse.json({ error: "Für diesen Teil gibt es keine Texteinschätzung." }, { status: 400 });
   }

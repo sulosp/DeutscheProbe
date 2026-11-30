@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { getTask } from "@/content";
+import { serverGetTask } from "@/lib/server-builtin";
 import { privatePage } from "@/lib/seo";
 
 type Props = { params: Promise<{ skill: string; taskId: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { skill, taskId } = await params;
-  const task = getTask(taskId);
+  const task = await serverGetTask(taskId);
   const matches = task && task.skill === skill;
   const title = matches ? `Rückmeldung: ${task.title}` : "Rückmeldung";
   const description = matches

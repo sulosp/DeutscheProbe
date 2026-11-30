@@ -8,6 +8,7 @@ import { SkillBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ScoreRing } from "@/components/ui/score-ring";
+import { EmptyExams } from "@/components/empty-exams";
 import { getTask } from "@/content";
 import { emptyDraft, useExamSession } from "@/lib/exam-session";
 import { useAppState } from "@/lib/storage";
@@ -126,9 +127,10 @@ export function ExamPart({ track, index }: { track: Track; index: number }) {
     playerRef.current?.submit();
   }, [seconds, session, part, index, patch]);
 
-  if (!ready || !session || !part || !task || session.index !== index || session.phase === "transition") {
+  if (!ready || !session || session.index !== index || session.phase === "transition") {
     return <p className="text-muted">Teil wird geladen …</p>;
   }
+  if (!part || !task) return <EmptyExams />;
 
   const draft = session.drafts[String(index)] ?? emptyDraft();
 

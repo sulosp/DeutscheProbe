@@ -4,14 +4,18 @@ import Link from "next/link";
 import { SkillBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { EmptyExams } from "@/components/empty-exams";
+import { usePrivateCatalog } from "@/components/private-exams";
 import { tasksFor, tracks } from "@/content";
 import { useAppState } from "@/lib/storage";
 
 export default function AuswahlPage() {
   const { profile, setTrack } = useAppState();
+  const catalog = usePrivateCatalog();
   if (!profile) return null;
   const active = `${profile.exam}-${profile.level.toLowerCase()}`;
   const list = tasksFor(profile.exam, profile.level);
+  const remote = catalog.ready ? catalog.examsFor(active) : [];
 
   return (
     <div className="space-y-6">
@@ -35,6 +39,18 @@ export default function AuswahlPage() {
       </div>
       <section className="space-y-3">
         <h2 className="text-h3 font-bold">Aufgaben in dieser Strecke</h2>
+        {list.length === 0 && remote.length === 0 ? <EmptyExams /> : null}
+        {remote.map((exam) => (
+          <Card key={exam.id} className="flex flex-wrap items-center gap-3 p-4">
+            <div className="min-w-0 flex-1">
+              <h3 className="font-semibold">{exam.title}</h3>
+              <p className="text-small text-muted">Importierter Satz</p>
+            </div>
+            <Button href="/probe" variant="secondary" size="sm">
+              Öffnen
+            </Button>
+          </Card>
+        ))}
         {list.map((task) => (
           <Card key={task.id} className="flex flex-wrap items-center gap-3 p-4">
             <SkillBadge skill={task.skill} />
