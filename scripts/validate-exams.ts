@@ -7,6 +7,9 @@ import { goetheB1Set as set5 } from "../src/content/exams/goethe-b1/sets/s05";
 import { goetheB1Set as set6 } from "../src/content/exams/goethe-b1/sets/s06";
 import { goetheB1Set as set7 } from "../src/content/exams/goethe-b1/sets/s07";
 import { goetheB1Set as set8 } from "../src/content/exams/goethe-b1/sets/s08";
+import { goetheB1Set as set13 } from "../src/content/exams/goethe-b1/sets/s13";
+import { goetheB1Set as set14 } from "../src/content/exams/goethe-b1/sets/s14";
+import { goetheB1Set as set15 } from "../src/content/exams/goethe-b1/sets/s15";
 import { validateGoetheB1, validateGoetheB1Blueprint } from "../src/content/exams/validate";
 
 const shape = validateGoetheB1(goetheB1Mock);
@@ -16,11 +19,14 @@ if (shape.length > 0) {
 }
 
 const blueprint = validateGoetheB1Blueprint({ ...goetheB1Mock, checkBlueprint: true });
-const later = [set2, set3, set4, set5, set6, set7, set8].map((set, index) => buildGoetheB1Mock(index + 2, set));
+const later = [
+  ...[set2, set3, set4, set5, set6, set7, set8].map((set, index) => buildGoetheB1Mock(index + 2, set)),
+  ...[set13, set14, set15].map((set, index) => buildGoetheB1Mock(index + 13, set)),
+];
 const problems = later.flatMap((exam) => validateGoetheB1(exam));
 if (problems.length > 0) {
   console.error(problems.join("\n"));
   process.exit(1);
 }
 
-console.log(`Modellsätze 1–8 gültig. Blueprint-Abweichungen von Satz 1: ${blueprint.length}.`);
+console.log(`Modellsätze 1–8 und 13–15 gültig. Blueprint-Abweichungen von Satz 1: ${blueprint.length}.`);
