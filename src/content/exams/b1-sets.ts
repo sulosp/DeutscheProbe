@@ -4,7 +4,7 @@ import type { MockExam } from "@/lib/exam-model";
 import type { Skill } from "@/lib/types";
 
 /** Sets whose texts are in the repo. The rest stay selectable but empty. */
-const READY = new Set([1]);
+const READY = new Set([1, 2, 3, 4, 5, 6, 7, 8]);
 
 export type MockListItem = {
   n: number;
