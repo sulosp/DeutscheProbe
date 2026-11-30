@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { answerMatches, itemOptions, type Item, type Teil } from "@/lib/exam-model";
+import { hoerenPresentation, isWhoSays } from "@/lib/sets-adapter";
 import { cn } from "@/lib/cn";
 
 export function Stimuli({ teil }: { teil: Teil }) {
@@ -175,6 +176,116 @@ export function ItemCard({
   );
 }
 
+export function WhoSaysGrid({
+  teil,
+  answers,
+  onAnswer,
+  locked,
+  reveal,
+}: {
+  teil: Teil;
+  answers: Record<string, string>;
+  onAnswer?: (itemId: string, optionId: string) => void;
+  locked?: boolean;
+  reveal?: boolean;
+}) {
+  const speakers = hoerenPresentation(teil).speakers ?? [];
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[28rem] border-separate border-spacing-y-2 text-left text-small">
+        <thead>
+          <tr className="text-micro text-muted">
+            <th className="px-2 py-1 font-semibold">Aussage</th>
+            {speakers.map((speaker) => (
+              <th key={speaker.id} className="px-2 py-1 text-center font-semibold">
+                {speaker.name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {teil.items.map((item) => {
+            const correctId = Array.isArray(item.correct) ? item.correct[0] : item.correct;
+            return (
+              <tr key={item.id} className="rounded-xl bg-raised">
+                <th className="rounded-l-xl border border-r-0 border-border px-3 py-3 font-semibold">
+                  {item.number}. {item.prompt}
+                </th>
+                {speakers.map((speaker, index) => {
+                  const selected = answers[item.id] === speaker.id;
+                  const showCorrect = reveal && speaker.id === correctId;
+                  const showWrong = reveal && selected && speaker.id !== correctId;
+                  return (
+                    <td key={speaker.id} className={cn("border border-l-0 border-border px-2 py-2 text-center", index === speakers.length - 1 && "rounded-r-xl")}>
+                      <button
+                        type="button"
+                        disabled={locked || reveal || !onAnswer}
+                        aria-pressed={selected}
+                        aria-label={`${item.number}: ${speaker.name}`}
+                        onClick={() => onAnswer?.(item.id, speaker.id)}
+                        className={cn(
+                          "grid h-9 w-9 place-items-center rounded-full border border-border",
+                          selected && "border-brand-text bg-brand text-brand-foreground",
+                          showCorrect && "bg-success-soft text-success",
+                          showWrong && "bg-danger-soft text-danger",
+                        )}
+                      >
+                        {selected ? "●" : ""}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function HoerenPairs({
+  teil,
+  answers,
+  onAnswer,
+  locked,
+  reveal,
+  highlightIds,
+}: {
+  teil: Teil;
+  answers: Record<string, string>;
+  onAnswer?: (itemId: string, optionId: string) => void;
+  locked?: boolean;
+  reveal?: boolean;
+  highlightIds?: string[];
+}) {
+  const groups = teil.stimuli
+    .filter((stimulus) => stimulus.kind === "audio")
+    .map((stimulus) => stimulus.itemIds.map((id) => teil.items.find((item) => item.id === id)).filter((item): item is Item => Boolean(item)))
+    .filter((items) => items.length > 0);
+  return (
+    <div className="space-y-4">
+      {groups.map((items, index) => (
+        <Card key={items[0]?.id ?? index} className="space-y-3 p-4">
+          <p className="text-micro font-semibold text-muted">Text {index + 1}</p>
+          {items.map((item) => (
+            <ItemCard
+              key={item.id}
+              item={item}
+              teil={teil}
+              value={answers[item.id]}
+              onChange={onAnswer ? (optionId) => onAnswer(item.id, optionId) : undefined}
+              locked={locked}
+              reveal={reveal}
+              highlight={highlightIds?.includes(item.id)}
+            />
+          ))}
+        </Card>
+      ))}
+    </div>
+  );
+}
+
 export function TeilQuestions({
   teil,
   answers,
@@ -190,6 +301,12 @@ export function TeilQuestions({
   reveal?: boolean;
   highlightIds?: string[];
 }) {
+  if (isWhoSays(teil)) {
+    return <WhoSaysGrid teil={teil} answers={answers} onAnswer={onAnswer} locked={locked} reveal={reveal} />;
+  }
+  if (teil.number === 1 && teil.stimuli.some((stimulus) => stimulus.kind === "audio" && stimulus.itemIds.length > 1)) {
+    return <HoerenPairs teil={teil} answers={answers} onAnswer={onAnswer} locked={locked} reveal={reveal} highlightIds={highlightIds} />;
+  }
   return (
     <div className="space-y-3">
       {teil.items.map((item) => {
