@@ -1,12 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { Providers } from "@/components/providers";
 import { HOME_DESCRIPTION, HOME_TITLE, OG_IMAGE_PATH, SITE_NAME, ogImage } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta" });
+const googleSans = localFont({
+  src: [
+    { path: "../fonts/GoogleSans.woff2", weight: "400 700", style: "normal" },
+    { path: "../fonts/GoogleSans-Italic.woff2", weight: "400 700", style: "italic" },
+  ],
+  variable: "--font-google-sans",
+  display: "swap",
+});
 
 export const viewport: Viewport = {
   themeColor: "#3A2780",
@@ -25,7 +31,11 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    icon: [
+      { url: "/favicon-16.png", sizes: "16x16", type: "image/png" },
+      { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
@@ -47,8 +57,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="de" className={`${inter.variable} ${jakarta.variable}`} suppressHydrationWarning>
-      <body className={`${inter.className} antialiased`}>
+    <html lang="de" className={googleSans.variable} suppressHydrationWarning>
+      <body className={`${googleSans.className} antialiased`}>
         <Providers>{children}</Providers>
       </body>
     </html>
