@@ -56,8 +56,8 @@
   --color-heat-3: var(--heat-3);
   --color-heat-4: var(--heat-4);
 
-  --font-sans: var(--font-google-sans), "Google Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-google-sans), "Google Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-dm-sans), "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-dm-sans), "DM Sans", ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: var(--dp-radius-sm);
   --radius-md: var(--dp-radius-md);

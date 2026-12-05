@@ -1,17 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
+import { DM_Sans } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { HOME_DESCRIPTION, HOME_TITLE, OG_IMAGE_PATH, SITE_NAME, ogImage } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
-const googleSans = localFont({
-  src: [
-    { path: "../fonts/GoogleSans.woff2", weight: "400 700", style: "normal" },
-    { path: "../fonts/GoogleSans-Italic.woff2", weight: "400 700", style: "italic" },
-  ],
-  variable: "--font-google-sans",
+const dmSans = DM_Sans({
+  subsets: ["latin", "latin-ext"],
+  weight: "variable",
+  style: ["normal", "italic"],
   display: "swap",
+  variable: "--font-dm-sans",
 });
 
 export const viewport: Viewport = {
@@ -57,8 +56,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="de" className={googleSans.variable} suppressHydrationWarning>
-      <body className={`${googleSans.className} antialiased`}>
+    <html lang="de" className={dmSans.variable} suppressHydrationWarning>
+      <body className={`${dmSans.className} antialiased`}>
         <Providers>{children}</Providers>
       </body>
     </html>
