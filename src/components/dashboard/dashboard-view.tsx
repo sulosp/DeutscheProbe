@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { IconArrow, IconFlame } from "@/components/icons";
+import { ActivityHeatmap } from "@/components/dashboard/activity-heatmap";
 import { ReadinessDonut, SkillRing, WeekBars, WeekSpark } from "@/components/dashboard/charts";
 import { Badge, ScorePill, SkillBadge } from "@/components/ui/badge";
 import { BrandPanel, Card } from "@/components/ui/card";
@@ -163,6 +164,10 @@ export function DashboardView({ track }: { track: Track }) {
             Jetzt starten <IconArrow />
           </Button>
         </BrandPanel>
+
+        <Card className="col-span-2 min-w-0 p-4 md:p-5 lg:col-span-4">
+          <ActivityHeatmap attempts={owned} sample={sample} />
+        </Card>
 
         <Card className="col-span-2 p-4 md:p-5">
           <h2 className="font-bold">Fertigkeiten</h2>
