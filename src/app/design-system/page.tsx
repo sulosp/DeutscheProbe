@@ -62,7 +62,7 @@ export default function DesignSystemPage() {
             <p className="text-small font-semibold text-brand-text">DeutscheProbe</p>
             <h1 className="display mt-2">Design-System</h1>
             <p className="mt-3 max-w-2xl text-muted">
-              Alle Farben stehen in <code className="text-foreground">src/styles/tokens.css</code>. Im Hellen sind Knöpfe, Chips und die Prüfungskarte helle Töne mit dunkler Schrift. Im Dunkeln bleibt die Marke ein kräftiges Violett. Überschriften und Fließtext nutzen Google Sans. Hell ist die Voreinstellung.
+              Alle Farben stehen in <code className="text-foreground">src/styles/tokens.css</code>. Im Hellen sind Knöpfe, Chips und die Prüfungskarte helle Töne mit dunkler Schrift. Im Dunkeln bleibt die Marke ein kräftiges Violett. Überschriften und Fließtext nutzen DM Sans. Hell ist die Voreinstellung.
             </p>
           </div>
           <ThemeToggle />
@@ -96,7 +96,7 @@ export default function DesignSystemPage() {
             <p className="text-h2 font-extrabold">Überschrift zwei</p>
             <p className="text-h3 font-bold">Überschrift drei</p>
             <p className="text-lead">Einleitungstext für Erklärungen auf der Aufgabenseite.</p>
-            <p>Fließtext und Überschriften in Google Sans.</p>
+            <p>Fließtext und Überschriften in DM Sans.</p>
             <p className="text-small text-muted">Kleiner Text für Metaangaben.</p>
             <p className="text-micro text-soft">Micro für Zeiten und Hinweise.</p>
           </div>
