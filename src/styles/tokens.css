@@ -13,8 +13,8 @@
   Light vivid bar   #8E7AEE
   Ink               #1B1B2E on white surfaces
 
-  Success stays blue, not green. The favicon (src/app/icon.svg) repeats
-  the mark gradient because a static icon cannot read CSS variables.
+  Success stays blue, not green. The favicon (public/icon.svg) is the dP
+  monogram; a static icon cannot read CSS variables.
 */
 
 :root {
